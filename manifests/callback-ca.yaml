@@ -1,0 +1,47 @@
+# A small ECDSA CA for the Beskar7 callback cert. Beskar7 puts the CA on the inspector's kernel cmdline, and the
+# chart's default self-signed cert is too big for it. scripts/beskar7.sh points the chart's issuerRef at it.
+# Variables: ${BESKAR7_NAMESPACE} ${CALLBACK_CA_NAME}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${BESKAR7_NAMESPACE}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ${CALLBACK_CA_NAME}-selfsigned
+  namespace: ${BESKAR7_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ${CALLBACK_CA_NAME}
+  namespace: ${BESKAR7_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  isCA: true
+  commonName: beskar7 dev callback CA
+  secretName: ${CALLBACK_CA_NAME}
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    kind: Issuer
+    name: ${CALLBACK_CA_NAME}-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: ${CALLBACK_CA_NAME}
+  namespace: ${BESKAR7_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  ca:
+    secretName: ${CALLBACK_CA_NAME}

@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# Shared settings for the dev-env scripts. Every value can be overridden from the environment.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+MANIFESTS_DIR="${ROOT_DIR}/manifests"
+IMAGES_DIR="${ROOT_DIR}/images"
+BOOT_SOURCE_DIR="${ROOT_DIR}/boot"
+
+# Exported so envsubst can render the manifests.
+set -a
+
+# Tools, the Makefile passes the pinned ones from bin/.
+KIND="${KIND:-kind}"
+HELM="${HELM:-helm}"
+CLUSTERCTL="${CLUSTERCTL:-clusterctl}"
+KUBECTL="${KUBECTL:-kubectl}"
+DOCKER="${DOCKER:-docker}"
+WAIT_TIMEOUT="${WAIT_TIMEOUT:-10m}"
+
+# Dev cluster.
+DEV_CLUSTER_NAME="${DEV_CLUSTER_NAME:-beskar7-dev}"
+DEV_CONTEXT="${DEV_CONTEXT:-kind-${DEV_CLUSTER_NAME}}"
+KIND_NODE="${KIND_NODE:-${DEV_CLUSTER_NAME}-control-plane}"
+
+# Cluster API, installed with clusterctl. Matches sigs.k8s.io/cluster-api in Beskar7's go.mod.
+CAPI_VERSION="${CAPI_VERSION:-v1.13.8}"
+
+# Beskar7. BESKAR7_DEV=true builds ${BESKAR7_DIR} and installs its local chart instead of the release.
+BESKAR7_DEV="${BESKAR7_DEV:-false}"
+# The checkouts live in GOPATH, its first entry when it lists several.
+GOPATH_DIR="${GOPATH_DIR:-$(go env GOPATH | cut -d: -f1)}"
+BESKAR7_SRC_DIR="${BESKAR7_SRC_DIR:-${GOPATH_DIR}/src/github.com/beskar7}"
+BESKAR7_DIR="${BESKAR7_DIR:-${BESKAR7_SRC_DIR}/beskar7}"
+BESKAR7_CHART_VERSION="${BESKAR7_CHART_VERSION:-0.13.0}"
+BESKAR7_CHART_REPO="${BESKAR7_CHART_REPO:-https://beskar7.github.io/beskar7}"
+BESKAR7_RELEASE="${BESKAR7_RELEASE:-beskar7}"
+BESKAR7_NAMESPACE="${BESKAR7_NAMESPACE:-capb7-system}"
+BESKAR7_DEPLOYMENT="${BESKAR7_DEPLOYMENT:-capb7-controller-manager}"
+# The chart's callback Service, which the boot service calls in cluster.
+BESKAR7_CALLBACK_SERVICE="${BESKAR7_CALLBACK_SERVICE:-capb7-controller-manager}"
+BESKAR7_DEV_IMAGE_REPO="${BESKAR7_DEV_IMAGE_REPO:-ghcr.io/beskar7/manager}"
+BESKAR7_DEV_IMAGE_TAG="${BESKAR7_DEV_IMAGE_TAG:-dev}"
+BESKAR7_CALLBACK_PORT="${BESKAR7_CALLBACK_PORT:-8082}"
+CALLBACK_CA_NAME="${CALLBACK_CA_NAME:-dev-callback-ca}"
+
+# Inspector. INSPECTOR_DEV=true builds ${INSPECTOR_DIR} and serves it instead of the release.
+INSPECTOR_DEV="${INSPECTOR_DEV:-false}"
+INSPECTOR_DIR="${INSPECTOR_DIR:-${BESKAR7_SRC_DIR}/beskar7-inspector}"
+# Inspector v0.5.1 speaks contract v4.4, the one Beskar7 v0.13.0 speaks.
+INSPECTOR_RELEASE_IMAGE="${INSPECTOR_RELEASE_IMAGE:-ghcr.io/beskar7/beskar7-inspector:v0.5.1@sha256:303b5f7ebdd253e7bf9fa74466aba1f0764ed28f6ad604a89fa83659b93171d4}"
+INSPECTOR_DEV_IMAGE="${INSPECTOR_DEV_IMAGE:-beskar7-dev/beskar7-inspector:dev}"
+
+# Fake bare metal versions.
+KUBEVIRT_VERSION="${KUBEVIRT_VERSION:-v1.9.0}"
+# Chart 0.8.0 ships KubeVirtBMC v0.11.0.
+KUBEVIRTBMC_CHART_VERSION="${KUBEVIRTBMC_CHART_VERSION:-0.8.0}"
+KUBEVIRTBMC_REPO="${KUBEVIRTBMC_REPO:-https://charts.kubevirtbmc.io/}"
+KUBEVIRTBMC_NAMESPACE="${KUBEVIRTBMC_NAMESPACE:-kubevirtbmc-system}"
+OVS_CNI_VERSION="${OVS_CNI_VERSION:-v0.39.0}"
+MULTUS_VERSION="${MULTUS_VERSION:-v4.2.2}"
+OVS_IMAGE="${OVS_IMAGE:-beskar7-dev/openvswitch:dev}"
+
+# Fake switch.
+SWITCH_NAMESPACE="${SWITCH_NAMESPACE:-dev-env-net}"
+SWITCH_BRIDGE="${SWITCH_BRIDGE:-dev-switch}"
+PROV_PORT="${PROV_PORT:-prov0}"
+PROV_VLAN="${PROV_VLAN:-100}"
+PROV_GATEWAY_CIDR="${PROV_GATEWAY_CIDR:-172.22.0.1/24}"
+
+# Boot services on the provisioning VLAN: dnsmasq (DHCP, TFTP) and the boot service, reached on the kind node's
+# provisioning address.
+BOOT_NAMESPACE="${BOOT_NAMESPACE:-dev-env-boot}"
+BOOT_ADDRESS="${BOOT_ADDRESS:-${PROV_GATEWAY_CIDR%/*}}"
+DHCP_RANGE_START="${DHCP_RANGE_START:-172.22.0.100}"
+DHCP_RANGE_END="${DHCP_RANGE_END:-172.22.0.199}"
+DNSMASQ_IMAGE="${DNSMASQ_IMAGE:-beskar7-dev/dnsmasq:dev}"
+BOOT_SERVICE_IMAGE="${BOOT_SERVICE_IMAGE:-beskar7-dev/boot-service:dev}"
+BOOT_IMAGES_SIZE="${BOOT_IMAGES_SIZE:-50Gi}"
+# Local end of the boot service port-forward, for uploads and digest lookups.
+BOOT_LOCAL_PORT="${BOOT_LOCAL_PORT:-18080}"
+# Defaults for make image and make machine: the image images/kairos builds.
+IMAGE_FILE="${IMAGE_FILE:-${ROOT_DIR}/images/kairos/out/kairos.raw}"
+IMAGE_NAME="${IMAGE_NAME:-kairos.raw}"
+
+# Fake hosts.
+HOSTS_NAMESPACE="${HOSTS_NAMESPACE:-dev-env-hosts}"
+NAD_NAME="${NAD_NAME:-provisioning}"
+HOST_PREFIX="${HOST_PREFIX:-fake}"
+# The host make machine boots.
+MACHINE_HOST="${MACHINE_HOST:-${HOST_PREFIX}-0}"
+COUNT="${COUNT:-3}"
+# false creates only the VMs and BMCs, leaving the PhysicalHosts to you.
+ENROLL="${ENROLL:-true}"
+CPU="${CPU:-2}"
+MEMORY="${MEMORY:-4Gi}"
+DISK="${DISK:-20Gi}"
+BMC_USERNAME="${BMC_USERNAME:-admin}"
+BMC_PASSWORD="${BMC_PASSWORD:-password}"
+
+# Derived: what hosts reach on the provisioning network.
+BESKAR7_URL_BASE="https://${BOOT_ADDRESS}:${BESKAR7_CALLBACK_PORT}"
+INSPECTOR_URL="http://${BOOT_ADDRESS}/inspector"
+
+set +a
+
+kc() {
+  "${KUBECTL}" --context "${DEV_CONTEXT}" "$@"
+}
+
+log() {
+  printf '==> %s\n' "$*"
+}
+
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+is_true() {
+  [[ "$1" == "true" ]]
+}
+
+# render FILE VARS substitutes only the listed ${VARS} in a manifest template.
+render() {
+  envsubst "$2" <"$1"
+}
+
+require_cluster() {
+  kc get --raw /readyz >/dev/null 2>&1 || die "context ${DEV_CONTEXT} is not reachable, run 'make dev' first"
+  "${DOCKER}" inspect "${KIND_NODE}" >/dev/null 2>&1 || die "kind node container ${KIND_NODE} not found"
+}
+
+require_dir() {
+  [[ -d "$1" ]] || die "$1 not found, set $2"
+}
+
+node_exec() {
+  "${DOCKER}" exec "${KIND_NODE}" "$@"
+}
+
+# load_images IMAGE... loads locally built images into the kind node.
+load_images() {
+  "${KIND}" load docker-image "$@" --name "${DEV_CLUSTER_NAME}"
+}
+
+boot_port_open() {
+  (exec 3<>"/dev/tcp/127.0.0.1/${BOOT_LOCAL_PORT}") 2>/dev/null
+}
+
+# forward_boot_service port-forwards the boot service to BOOT_LOCAL_PORT until the script exits: the host cannot
+# reach the provisioning address.
+forward_boot_service() {
+  local service="svc/boot-service" port=80 timeout_seconds=30
+  boot_port_open && die "localhost:${BOOT_LOCAL_PORT} is already in use, set BOOT_LOCAL_PORT"
+  # Not through kc: a backgrounded function is a subshell, and killing it would leave kubectl running.
+  "${KUBECTL}" --context "${DEV_CONTEXT}" -n "${BOOT_NAMESPACE}" port-forward "${service}" \
+    "${BOOT_LOCAL_PORT}:${port}" >/dev/null 2>&1 &
+  BOOT_FORWARD_PID=$!
+  trap 'kill "${BOOT_FORWARD_PID}" 2>/dev/null || true' EXIT
+  local i
+  for ((i = 0; i < timeout_seconds; i++)); do
+    boot_port_open && return
+    kill -0 "${BOOT_FORWARD_PID}" 2>/dev/null || die "port-forward to ${service} exited"
+    sleep 1
+  done
+  die "port-forward to ${service} did not become ready"
+}
+
+# boot_service_url PATH is the forwarded boot service URL of PATH.
+boot_service_url() {
+  printf 'http://127.0.0.1:%s/%s' "${BOOT_LOCAL_PORT}" "$1"
+}

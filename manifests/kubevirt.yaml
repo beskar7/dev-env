@@ -1,0 +1,24 @@
+# KubeVirt trimmed to what the fake hosts need: virt-api, virt-controller and virt-handler, one replica each.
+# virt-exportproxy stays: VMExport is GA, and the operator undoes any attempt to scale it down.
+# The operator itself is scaled by scripts/kubevirt.sh.
+# Variables: ${KUBEVIRT_NAMESPACE} ${KUBEVIRT_USE_EMULATION}
+apiVersion: kubevirt.io/v1
+kind: KubeVirt
+metadata:
+  name: kubevirt
+  namespace: ${KUBEVIRT_NAMESPACE}
+spec:
+  imagePullPolicy: IfNotPresent
+  # virt-api and virt-controller.
+  infra:
+    replicas: 1
+  configuration:
+    developerConfiguration:
+      # Software emulation when the kind node has no /dev/kvm.
+      useEmulation: ${KUBEVIRT_USE_EMULATION}
+      featureGates:
+      # A guest reboot recreates the VMI, so a one-shot PXE boot is not repeated.
+      - RebootPolicy
+      disabledFeatureGates:
+      # virt-template-apiserver and virt-template-controller.
+      - Template

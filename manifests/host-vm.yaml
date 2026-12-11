@@ -1,0 +1,52 @@
+# The VM of one fake bare metal host: a root disk and a single NIC on the provisioning VLAN.
+# Created once only: after that its BMC owns runStrategy, and re-applying it would power a running host off.
+# Variables: ${HOSTS_NAMESPACE} ${HOST_NAME} ${CPU} ${MEMORY} ${MAC} ${NAD_NAME}
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: ${HOST_NAME}
+  namespace: ${HOSTS_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  # Off until the BMC powers it on.
+  runStrategy: Halted
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: beskar7-dev-env
+        dev.beskar7.io/fake-host: ${HOST_NAME}
+    spec:
+      domain:
+        cpu:
+          cores: ${CPU}
+        memory:
+          guest: ${MEMORY}
+        machine:
+          type: q35
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false
+        # A guest reboot recreates the VMI, so a one-shot PXE boot is not repeated.
+        rebootPolicy: Terminate
+        devices:
+          disks:
+          - name: rootdisk
+            bootOrder: 1
+            disk:
+              bus: virtio
+          interfaces:
+          # Boot NIC on the provisioning VLAN of the fake switch. A Redfish Pxe override boots from it first.
+          - name: provisioning
+            bridge: {}
+            macAddress: "${MAC}"
+            bootOrder: 2
+      networks:
+      - name: provisioning
+        multus:
+          networkName: ${NAD_NAME}
+      volumes:
+      - name: rootdisk
+        persistentVolumeClaim:
+          claimName: ${HOST_NAME}-rootdisk

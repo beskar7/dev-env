@@ -1,0 +1,44 @@
+# One fake bare metal host besides its VM (host-vm.yaml): the root disk and a Redfish BMC.
+# Variables: ${HOSTS_NAMESPACE} ${HOST_NAME} ${DISK} ${BMC_USERNAME} ${BMC_PASSWORD}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  # Not named after the VM: KubeVirtBMC uses the VM name for its own volumes.
+  name: ${HOST_NAME}-rootdisk
+  namespace: ${HOSTS_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: ${DISK}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ${HOST_NAME}-bmc
+  namespace: ${HOSTS_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+  # Beskar7 reads the same credentials, see physicalhost.yaml, and sends them only to this BMC.
+  annotations:
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-addresses: ${HOST_NAME}-virtbmc.${HOSTS_NAMESPACE}.svc.cluster.local
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-insecure-transport: "true"
+type: Opaque
+stringData:
+  username: ${BMC_USERNAME}
+  password: ${BMC_PASSWORD}
+---
+apiVersion: bmc.kubevirt.io/v1beta1
+kind: VirtualMachineBMC
+metadata:
+  name: ${HOST_NAME}
+  namespace: ${HOSTS_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  virtualMachineRef:
+    name: ${HOST_NAME}
+  authSecretRef:
+    name: ${HOST_NAME}-bmc

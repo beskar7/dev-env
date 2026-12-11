@@ -1,0 +1,225 @@
+# Fake switch: Open vSwitch and ovs-cni running inside kind, adapted from baby-kmetal's chart.
+# Variables: ${SWITCH_NAMESPACE} ${OVS_IMAGE} ${OVS_CNI_VERSION}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${SWITCH_NAMESPACE}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: openvswitch
+  namespace: ${SWITCH_NAMESPACE}
+  labels:
+    app: openvswitch
+spec:
+  replicas: 1
+  # Two OVS pods must never share the node's hostPaths and network.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: openvswitch
+  template:
+    metadata:
+      labels:
+        app: openvswitch
+    spec:
+      hostNetwork: true
+      hostPID: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      volumes:
+      - name: ovs-etc
+        hostPath:
+          path: /etc/openvswitch
+          type: DirectoryOrCreate
+      - name: ovs-run
+        hostPath:
+          path: /var/run/openvswitch
+          type: DirectoryOrCreate
+      - name: ovs-log
+        hostPath:
+          path: /var/log/openvswitch
+          type: DirectoryOrCreate
+      - name: lib-modules
+        hostPath:
+          path: /lib/modules
+          type: Directory
+      initContainers:
+      - name: init-ovsdb
+        image: ${OVS_IMAGE}
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          set -e
+          if [ ! -f /etc/openvswitch/conf.db ]; then
+            ovsdb-tool create /etc/openvswitch/conf.db /usr/share/openvswitch/vswitch.ovsschema
+          fi
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: ovs-etc
+          mountPath: /etc/openvswitch
+      containers:
+      - name: ovsdb-server
+        image: ${OVS_IMAGE}
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          exec ovsdb-server /etc/openvswitch/conf.db \
+            --remote=punix:/var/run/openvswitch/db.sock \
+            --remote=db:Open_vSwitch,Open_vSwitch,manager_options \
+            --pidfile --unixctl=/var/run/openvswitch/ovsdb-server.ctl \
+            --no-chdir -vconsole:info \
+            --log-file=/var/log/openvswitch/ovsdb-server.log
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: ovs-etc
+          mountPath: /etc/openvswitch
+        - name: ovs-run
+          mountPath: /var/run/openvswitch
+        - name: ovs-log
+          mountPath: /var/log/openvswitch
+        readinessProbe:
+          exec:
+            command: ["test", "-S", "/var/run/openvswitch/db.sock"]
+          periodSeconds: 5
+      - name: ovs-vswitchd
+        image: ${OVS_IMAGE}
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          until [ -S /var/run/openvswitch/db.sock ]; do sleep 1; done
+          ovs-vsctl --no-wait init
+          exec ovs-vswitchd unix:/var/run/openvswitch/db.sock \
+            --pidfile --no-chdir -vconsole:info \
+            --log-file=/var/log/openvswitch/ovs-vswitchd.log
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: ovs-etc
+          mountPath: /etc/openvswitch
+        - name: ovs-run
+          mountPath: /var/run/openvswitch
+        - name: ovs-log
+          mountPath: /var/log/openvswitch
+        - name: lib-modules
+          mountPath: /lib/modules
+          readOnly: true
+        livenessProbe:
+          exec:
+            command: ["ovs-vsctl", "show"]
+          initialDelaySeconds: 10
+          periodSeconds: 15
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ovs-cni-marker
+  namespace: ${SWITCH_NAMESPACE}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ovs-cni-marker
+rules:
+- apiGroups: [""]
+  resources: [nodes, nodes/status]
+  verbs: [get, update, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: ovs-cni-marker
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ovs-cni-marker
+subjects:
+- kind: ServiceAccount
+  name: ovs-cni-marker
+  namespace: ${SWITCH_NAMESPACE}
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ovs-cni
+  namespace: ${SWITCH_NAMESPACE}
+  labels:
+    app: ovs-cni
+spec:
+  selector:
+    matchLabels:
+      app: ovs-cni
+  template:
+    metadata:
+      labels:
+        app: ovs-cni
+    spec:
+      serviceAccountName: ovs-cni-marker
+      hostNetwork: true
+      priorityClassName: system-node-critical
+      nodeSelector:
+        kubernetes.io/os: linux
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      initContainers:
+      # Installs the ovs CNI plugin on the node.
+      - name: ovs-cni-plugin
+        image: ghcr.io/k8snetworkplumbingwg/ovs-cni-plugin:${OVS_CNI_VERSION}
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/sh", "-c"]
+        args:
+        - cp /ovs /ovs-mirror-producer /ovs-mirror-consumer /host/opt/cni/bin/
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: cnibin
+          mountPath: /host/opt/cni/bin
+      containers:
+      # Publishes each OVS bridge as a node resource, ovs-cni.network.kubevirt.io/<bridge>.
+      - name: ovs-cni-marker
+        image: ghcr.io/k8snetworkplumbingwg/ovs-cni-plugin:${OVS_CNI_VERSION}
+        imagePullPolicy: IfNotPresent
+        command: ["/marker"]
+        args:
+        - -v
+        - "3"
+        - -logtostderr
+        - -node-name
+        - $(NODE_NAME)
+        - -ovs-socket
+        - unix:/host/var/run/openvswitch/db.sock
+        - -healthcheck-interval=5
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        securityContext:
+          privileged: true
+        volumeMounts:
+        - name: ovs-var-run
+          mountPath: /host/var/run/openvswitch
+        readinessProbe:
+          exec:
+            command: ["sh", "-c", "find /tmp/healthy -mmin -2 | grep -q /tmp/healthy"]
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      volumes:
+      - name: cnibin
+        hostPath:
+          path: /opt/cni/bin
+      - name: ovs-var-run
+        hostPath:
+          path: /var/run/openvswitch

@@ -1,0 +1,238 @@
+# Dev boot services on the fake provisioning VLAN: dnsmasq for DHCP, TFTP and DNS, and the boot service relaying
+# Beskar7's per-host iPXE scripts and serving the inspector and OS images. Both, and the Beskar7 callback, are
+# reached on ${BOOT_ADDRESS} through Service externalIPs. Never shipped: beskar7#365 settles how real hosts boot.
+# Variables: ${BOOT_NAMESPACE} ${BOOT_ADDRESS} ${PROV_PORT} ${DHCP_RANGE_START} ${DHCP_RANGE_END} ${DNSMASQ_IMAGE}
+#   ${BOOT_SERVICE_IMAGE} ${INSPECTOR_IMAGE} ${BOOT_IMAGES_SIZE} ${BESKAR7_NAMESPACE} ${BESKAR7_CALLBACK_SERVICE} ${BESKAR7_CALLBACK_PORT}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${BOOT_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dnsmasq
+  namespace: ${BOOT_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+data:
+  dnsmasq.conf: |
+    # DHCP, TFTP and DNS, forwarding to CoreDNS from the pod's resolv.conf.
+    interface=${PROV_PORT}
+    except-interface=lo
+    # Follows prov0 when ovs-vswitchd recreates it.
+    bind-dynamic
+    dhcp-authoritative
+    log-dhcp
+    user=nobody
+    group=nogroup
+    dhcp-leasefile=/var/lib/dnsmasq/leases
+    dhcp-range=${DHCP_RANGE_START},${DHCP_RANGE_END},1h
+    # Router and DNS server default to dnsmasq's own address on prov0. kind-masq-agent NATs the egress.
+    # Firmware PXE gets iPXE over TFTP, iPXE (option 175) gets the boot script over HTTP.
+    dhcp-match=set:ipxe,175
+    dhcp-boot=tag:!ipxe,ipxe.efi
+    dhcp-boot=tag:ipxe,http://${BOOT_ADDRESS}/boot.ipxe
+    enable-tftp
+    tftp-root=/tftp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dnsmasq
+  namespace: ${BOOT_NAMESPACE}
+  labels:
+    app: dnsmasq
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  replicas: 1
+  # One DHCP server on the node's network.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dnsmasq
+  template:
+    metadata:
+      labels:
+        app: dnsmasq
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      tolerations:
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
+      containers:
+      - name: dnsmasq
+        image: ${DNSMASQ_IMAGE}
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          capabilities:
+            add: [NET_ADMIN, NET_RAW, NET_BIND_SERVICE, SETUID, SETGID]
+        volumeMounts:
+        - name: config
+          mountPath: /etc/dnsmasq
+          readOnly: true
+        - name: leases
+          mountPath: /var/lib/dnsmasq
+      volumes:
+      - name: config
+        configMap:
+          name: dnsmasq
+      - name: leases
+        emptyDir: {}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: boot-service
+  namespace: ${BOOT_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+---
+# Cluster wide for brevity: the hosts' namespaces come from the site, and the CA Secret is in ${BESKAR7_NAMESPACE}.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: dev-env-boot-service
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+rules:
+- apiGroups: [infrastructure.cluster.x-k8s.io]
+  resources: [physicalhosts]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [secrets]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: dev-env-boot-service
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: dev-env-boot-service
+subjects:
+- kind: ServiceAccount
+  name: boot-service
+  namespace: ${BOOT_NAMESPACE}
+---
+# OS images uploaded with make image. Kept when the boot services are reinstalled.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: boot-images
+  namespace: ${BOOT_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: ${BOOT_IMAGES_SIZE}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: boot-service
+  namespace: ${BOOT_NAMESPACE}
+  labels:
+    app: boot-service
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  replicas: 1
+  # One pod owns the ReadWriteOnce images volume.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: boot-service
+  template:
+    metadata:
+      labels:
+        app: boot-service
+    spec:
+      serviceAccountName: boot-service
+      securityContext:
+        runAsNonRoot: true
+        # Makes the images volume writable.
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: boot-service
+        image: ${BOOT_SERVICE_IMAGE}
+        imagePullPolicy: IfNotPresent
+        args:
+        - --beskar7-api=https://${BESKAR7_CALLBACK_SERVICE}.${BESKAR7_NAMESPACE}.svc:${BESKAR7_CALLBACK_PORT}
+        - --ca-namespace=${BESKAR7_NAMESPACE}
+        - --inspector-dir=/inspector
+        - --images-dir=/images
+        ports:
+        - name: http
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: [ALL]
+        volumeMounts:
+        - name: inspector
+          mountPath: /inspector
+          readOnly: true
+        - name: images
+          mountPath: /images
+      volumes:
+      # The inspector image holds only /vmlinuz and /initrd.img.
+      - name: inspector
+        image:
+          reference: ${INSPECTOR_IMAGE}
+          pullPolicy: IfNotPresent
+      - name: images
+        persistentVolumeClaim:
+          claimName: boot-images
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: boot-service
+  namespace: ${BOOT_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  selector:
+    app: boot-service
+  externalIPs: [${BOOT_ADDRESS}]
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+---
+# The Beskar7 callback on the provisioning address, the bootstrap.urlBase scripts/beskar7.sh sets.
+# A separate Service, so the cluster-api-operator never reconciles it away.
+apiVersion: v1
+kind: Service
+metadata:
+  name: capb7-callback-provisioning
+  namespace: ${BESKAR7_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  selector:
+    app.kubernetes.io/name: beskar7
+    control-plane: controller-manager
+  externalIPs: [${BOOT_ADDRESS}]
+  ports:
+  - name: callback
+    port: ${BESKAR7_CALLBACK_PORT}
+    targetPort: ${BESKAR7_CALLBACK_PORT}

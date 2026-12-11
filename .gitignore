@@ -1,0 +1,6 @@
+/bin/
+*.kubeconfig
+.env*
+/images/kairos/out/
+/images/kairos/vm/
+/images/kairos/rootfs/

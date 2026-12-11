@@ -1,0 +1,125 @@
+# Beskar7 dev environment: a kind cluster with Cluster API, Beskar7 and fake bare metal hosts on an Open vSwitch L2 network.
+GO ?= go
+DOCKER ?= docker
+KUBECTL ?= kubectl
+
+# Tools are installed per repo so every contributor runs the same versions.
+LOCALBIN ?= $(CURDIR)/bin
+KIND_VERSION ?= v0.33.0
+HELM_VERSION ?= v4.2.2
+# Matches sigs.k8s.io/cluster-api in Beskar7's go.mod.
+CLUSTERCTL_VERSION ?= v1.13.8
+
+# Downloaded binaries carry their version in the name, so bumping a version downloads it again.
+GOOS ?= $(shell $(GO) env GOOS)
+GOARCH ?= $(shell $(GO) env GOARCH)
+KIND ?= $(LOCALBIN)/kind-$(KIND_VERSION)
+HELM ?= $(LOCALBIN)/helm-$(HELM_VERSION)
+CLUSTERCTL ?= $(LOCALBIN)/clusterctl-$(CLUSTERCTL_VERSION)
+
+DEV_CLUSTER_NAME ?= beskar7-dev
+DEV_CONTEXT ?= kind-$(DEV_CLUSTER_NAME)
+
+# true builds and installs the sibling checkouts instead of the releases.
+BESKAR7_DEV ?= false
+INSPECTOR_DEV ?= false
+# false creates the fake hosts without enrolling them in Beskar7.
+ENROLL ?= true
+# The checkouts live in GOPATH, its first entry when it lists several.
+GOPATH_DIR ?= $(firstword $(subst :, ,$(shell $(GO) env GOPATH)))
+BESKAR7_SRC_DIR ?= $(GOPATH_DIR)/src/github.com/beskar7
+BESKAR7_DIR ?= $(BESKAR7_SRC_DIR)/beskar7
+INSPECTOR_DIR ?= $(BESKAR7_SRC_DIR)/beskar7-inspector
+
+SCRIPTS_DIR ?= scripts
+KAIROS_DIR ?= images/kairos
+# Boot test: the image to upload and boot, and the host it boots on.
+FILE ?= $(CURDIR)/$(KAIROS_DIR)/out/kairos.raw
+NAME ?= kairos.raw
+MACHINE_HOST ?= fake-0
+SCRIPT_ENV = KIND=$(KIND) HELM=$(HELM) CLUSTERCTL=$(CLUSTERCTL) KUBECTL=$(KUBECTL) DOCKER=$(DOCKER) \
+	DEV_CLUSTER_NAME=$(DEV_CLUSTER_NAME) DEV_CONTEXT=$(DEV_CONTEXT) \
+	BESKAR7_DEV=$(BESKAR7_DEV) BESKAR7_DIR=$(BESKAR7_DIR) INSPECTOR_DEV=$(INSPECTOR_DEV) INSPECTOR_DIR=$(INSPECTOR_DIR) ENROLL=$(ENROLL) \
+	IMAGE_FILE=$(FILE) IMAGE_NAME=$(NAME) MACHINE_HOST=$(MACHINE_HOST)
+
+.DEFAULT_GOAL := help
+
+.PHONY: help
+help: ## Show this help
+	@awk 'BEGIN {FS = ":.*##"; printf "Usage: make <target>\n\n"} /^[a-zA-Z_0-9-]+:.*?##/ { printf "  %-16s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+.PHONY: dev
+dev: ## Bring everything up, idempotent (BESKAR7_DEV=true, INSPECTOR_DEV=true use your checkouts)
+	$(MAKE) cluster capi beskar7-install network kubevirt boot hosts
+
+.PHONY: beskar7
+beskar7: ## Rebuild your Beskar7 checkout and reinstall it
+	$(MAKE) beskar7-install BESKAR7_DEV=true
+
+.PHONY: inspector
+inspector: ## Rebuild your inspector checkout and serve it
+	$(MAKE) boot INSPECTOR_DEV=true
+
+.PHONY: image
+image: ## Build the Kairos disk and upload it, or upload FILE=path as NAME=name
+ifneq ($(origin FILE),command line)
+	bash $(KAIROS_DIR)/build.sh
+endif
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/upload-image.sh
+
+.PHONY: machine
+machine: ## Boot MACHINE_HOST (fake-0) into the uploaded image NAME (kairos.raw)
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/machine.sh create
+
+.PHONY: machine-delete
+machine-delete: ## Delete the machine, releasing its host
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/machine.sh delete
+
+.PHONY: down
+down: $(KIND) ## Delete the kind cluster
+	$(KIND) delete cluster --name $(DEV_CLUSTER_NAME)
+
+# The steps of make dev, each idempotent and runnable on its own.
+
+.PHONY: cluster capi beskar7-install network kubevirt boot hosts
+cluster: $(KIND)
+	@$(KIND) get clusters | grep -qx $(DEV_CLUSTER_NAME) || $(KIND) create cluster --name $(DEV_CLUSTER_NAME)
+
+capi: $(CLUSTERCTL)
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/capi.sh
+
+beskar7-install: $(KIND) $(HELM)
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/beskar7.sh
+
+network: $(KIND)
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/network.sh
+
+kubevirt: $(HELM)
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/kubevirt.sh
+
+boot: $(KIND)
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/boot.sh
+
+hosts:
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/hosts.sh create
+
+
+.PHONY: test
+test: ## Run the boot service tests
+	cd boot && $(GO) test ./...
+
+
+$(LOCALBIN):
+	mkdir -p $(LOCALBIN)
+
+$(KIND): | $(LOCALBIN)
+	curl -fsSL -o $@ https://github.com/kubernetes-sigs/kind/releases/download/$(KIND_VERSION)/kind-$(GOOS)-$(GOARCH)
+	chmod +x $@
+
+$(HELM): | $(LOCALBIN)
+	curl -fsSL https://get.helm.sh/helm-$(HELM_VERSION)-$(GOOS)-$(GOARCH).tar.gz | tar -xzO $(GOOS)-$(GOARCH)/helm > $@
+	chmod +x $@
+
+$(CLUSTERCTL): | $(LOCALBIN)
+	curl -fsSL -o $@ https://github.com/kubernetes-sigs/cluster-api/releases/download/$(CLUSTERCTL_VERSION)/clusterctl-$(GOOS)-$(GOARCH)
+	chmod +x $@
