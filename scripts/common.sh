@@ -32,7 +32,7 @@ BESKAR7_DEV="${BESKAR7_DEV:-false}"
 GOPATH_DIR="${GOPATH_DIR:-$(go env GOPATH | cut -d: -f1)}"
 BESKAR7_SRC_DIR="${BESKAR7_SRC_DIR:-${GOPATH_DIR}/src/github.com/beskar7}"
 BESKAR7_DIR="${BESKAR7_DIR:-${BESKAR7_SRC_DIR}/beskar7}"
-BESKAR7_CHART_VERSION="${BESKAR7_CHART_VERSION:-0.13.0}"
+BESKAR7_CHART_VERSION="${BESKAR7_CHART_VERSION:-0.15.0}"
 BESKAR7_CHART_REPO="${BESKAR7_CHART_REPO:-https://beskar7.github.io/beskar7}"
 BESKAR7_RELEASE="${BESKAR7_RELEASE:-beskar7}"
 BESKAR7_NAMESPACE="${BESKAR7_NAMESPACE:-capb7-system}"
@@ -47,8 +47,8 @@ CALLBACK_CA_NAME="${CALLBACK_CA_NAME:-dev-callback-ca}"
 # Inspector. INSPECTOR_DEV=true builds ${INSPECTOR_DIR} and serves it instead of the release.
 INSPECTOR_DEV="${INSPECTOR_DEV:-false}"
 INSPECTOR_DIR="${INSPECTOR_DIR:-${BESKAR7_SRC_DIR}/beskar7-inspector}"
-# Inspector v0.5.1 speaks contract v4.4, the one Beskar7 v0.13.0 speaks.
-INSPECTOR_RELEASE_IMAGE="${INSPECTOR_RELEASE_IMAGE:-ghcr.io/beskar7/beskar7-inspector:v0.5.1@sha256:303b5f7ebdd253e7bf9fa74466aba1f0764ed28f6ad604a89fa83659b93171d4}"
+# Inspector v0.7.0 speaks contract v4.6, the one Beskar7 v0.15.0 speaks.
+INSPECTOR_RELEASE_IMAGE="${INSPECTOR_RELEASE_IMAGE:-ghcr.io/beskar7/beskar7-inspector:v0.7.0@sha256:8d205b3c20f7e8042ba1ccd30c18169d01ca3155b233677f7fc713f9c1b3a21e}"
 INSPECTOR_DEV_IMAGE="${INSPECTOR_DEV_IMAGE:-beskar7-dev/beskar7-inspector:dev}"
 
 # Fake bare metal versions.
