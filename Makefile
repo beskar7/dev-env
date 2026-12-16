@@ -9,6 +9,7 @@ KIND_VERSION ?= v0.33.0
 HELM_VERSION ?= v4.2.2
 # Matches sigs.k8s.io/cluster-api in Beskar7's go.mod.
 CLUSTERCTL_VERSION ?= v1.13.8
+YQ_VERSION ?= v4.55.1
 
 # Downloaded binaries carry their version in the name, so bumping a version downloads it again.
 GOOS ?= $(shell $(GO) env GOOS)
@@ -16,6 +17,7 @@ GOARCH ?= $(shell $(GO) env GOARCH)
 KIND ?= $(LOCALBIN)/kind-$(KIND_VERSION)
 HELM ?= $(LOCALBIN)/helm-$(HELM_VERSION)
 CLUSTERCTL ?= $(LOCALBIN)/clusterctl-$(CLUSTERCTL_VERSION)
+YQ ?= $(LOCALBIN)/yq-$(YQ_VERSION)
 
 DEV_CLUSTER_NAME ?= beskar7-dev
 DEV_CONTEXT ?= kind-$(DEV_CLUSTER_NAME)
@@ -36,11 +38,13 @@ KAIROS_DIR ?= images/kairos
 # Boot test: the image to upload and boot, and the host it boots on.
 FILE ?= $(CURDIR)/$(KAIROS_DIR)/out/kairos.raw
 NAME ?= kairos.raw
+# Kairos, or Generic for cloud-init images.
+LAYOUT ?= Kairos
 MACHINE_HOST ?= fake-0
-SCRIPT_ENV = KIND=$(KIND) HELM=$(HELM) CLUSTERCTL=$(CLUSTERCTL) KUBECTL=$(KUBECTL) DOCKER=$(DOCKER) \
+SCRIPT_ENV = KIND=$(KIND) HELM=$(HELM) CLUSTERCTL=$(CLUSTERCTL) YQ=$(YQ) KUBECTL=$(KUBECTL) DOCKER=$(DOCKER) \
 	DEV_CLUSTER_NAME=$(DEV_CLUSTER_NAME) DEV_CONTEXT=$(DEV_CONTEXT) \
 	BESKAR7_DEV=$(BESKAR7_DEV) BESKAR7_DIR=$(BESKAR7_DIR) INSPECTOR_DEV=$(INSPECTOR_DEV) INSPECTOR_DIR=$(INSPECTOR_DIR) ENROLL=$(ENROLL) \
-	IMAGE_FILE=$(FILE) IMAGE_NAME=$(NAME) MACHINE_HOST=$(MACHINE_HOST)
+	IMAGE_FILE=$(FILE) IMAGE_NAME=$(NAME) IMAGE_LAYOUT=$(LAYOUT) MACHINE_HOST=$(MACHINE_HOST)
 
 .DEFAULT_GOAL := help
 
@@ -68,7 +72,7 @@ endif
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/upload-image.sh
 
 .PHONY: machine
-machine: ## Boot MACHINE_HOST (fake-0) into the uploaded image NAME (kairos.raw)
+machine: $(YQ) ## Boot MACHINE_HOST (fake-0) into the uploaded image NAME (kairos.raw), LAYOUT=Generic for cloud-init images
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/machine.sh create
 
 .PHONY: machine-delete
@@ -122,4 +126,8 @@ $(HELM): | $(LOCALBIN)
 
 $(CLUSTERCTL): | $(LOCALBIN)
 	curl -fsSL -o $@ https://github.com/kubernetes-sigs/cluster-api/releases/download/$(CLUSTERCTL_VERSION)/clusterctl-$(GOOS)-$(GOARCH)
+	chmod +x $@
+
+$(YQ): | $(LOCALBIN)
+	curl -fsSL -o $@ https://github.com/mikefarah/yq/releases/download/$(YQ_VERSION)/yq_$(GOOS)_$(GOARCH)
 	chmod +x $@

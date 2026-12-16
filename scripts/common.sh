@@ -14,6 +14,7 @@ set -a
 KIND="${KIND:-kind}"
 HELM="${HELM:-helm}"
 CLUSTERCTL="${CLUSTERCTL:-clusterctl}"
+YQ="${YQ:-yq}"
 KUBECTL="${KUBECTL:-kubectl}"
 DOCKER="${DOCKER:-docker}"
 WAIT_TIMEOUT="${WAIT_TIMEOUT:-10m}"
@@ -32,7 +33,7 @@ BESKAR7_DEV="${BESKAR7_DEV:-false}"
 GOPATH_DIR="${GOPATH_DIR:-$(go env GOPATH | cut -d: -f1)}"
 BESKAR7_SRC_DIR="${BESKAR7_SRC_DIR:-${GOPATH_DIR}/src/github.com/beskar7}"
 BESKAR7_DIR="${BESKAR7_DIR:-${BESKAR7_SRC_DIR}/beskar7}"
-BESKAR7_CHART_VERSION="${BESKAR7_CHART_VERSION:-0.15.0}"
+BESKAR7_CHART_VERSION="${BESKAR7_CHART_VERSION:-0.16.0-rc.1}"
 BESKAR7_CHART_REPO="${BESKAR7_CHART_REPO:-https://beskar7.github.io/beskar7}"
 BESKAR7_RELEASE="${BESKAR7_RELEASE:-beskar7}"
 BESKAR7_NAMESPACE="${BESKAR7_NAMESPACE:-capb7-system}"
@@ -47,8 +48,8 @@ CALLBACK_CA_NAME="${CALLBACK_CA_NAME:-dev-callback-ca}"
 # Inspector. INSPECTOR_DEV=true builds ${INSPECTOR_DIR} and serves it instead of the release.
 INSPECTOR_DEV="${INSPECTOR_DEV:-false}"
 INSPECTOR_DIR="${INSPECTOR_DIR:-${BESKAR7_SRC_DIR}/beskar7-inspector}"
-# Inspector v0.7.0 speaks contract v4.6, the one Beskar7 v0.15.0 speaks.
-INSPECTOR_RELEASE_IMAGE="${INSPECTOR_RELEASE_IMAGE:-ghcr.io/beskar7/beskar7-inspector:v0.7.0@sha256:8d205b3c20f7e8042ba1ccd30c18169d01ca3155b233677f7fc713f9c1b3a21e}"
+# Inspector v0.8.0-rc.1 speaks contract v5, the one Beskar7 v0.16.0-rc.1 speaks.
+INSPECTOR_RELEASE_IMAGE="${INSPECTOR_RELEASE_IMAGE:-ghcr.io/beskar7/beskar7-inspector:v0.8.0-rc.1@sha256:7f68e50d762675e700157468d91bf7d47e37b79afc569b71bb46647ccb6869ed}"
 INSPECTOR_DEV_IMAGE="${INSPECTOR_DEV_IMAGE:-beskar7-dev/beskar7-inspector:dev}"
 
 # Fake bare metal versions.
@@ -82,6 +83,8 @@ BOOT_LOCAL_PORT="${BOOT_LOCAL_PORT:-18080}"
 # Defaults for make image and make machine: the image images/kairos builds.
 IMAGE_FILE="${IMAGE_FILE:-${ROOT_DIR}/images/kairos/out/kairos.raw}"
 IMAGE_NAME="${IMAGE_NAME:-kairos.raw}"
+# How the inspector places the per-host data: Kairos (COS_OEM) or Generic (cloud-init NoCloud config drive).
+IMAGE_LAYOUT="${IMAGE_LAYOUT:-Kairos}"
 
 # Fake hosts.
 HOSTS_NAMESPACE="${HOSTS_NAMESPACE:-dev-env-hosts}"

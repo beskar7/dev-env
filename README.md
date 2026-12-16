@@ -20,6 +20,8 @@ INSPECTOR_DEV=true` uses them from the start.
 2. `make image`, or `make image FILE=... NAME=...` for an image you already have
 3. `make machine`: Beskar7 claims `fake-0`, powers it on, inspects it, writes the image and reboots it into it
    (console login `kairos` / `kairos`). Another host: `make machine MACHINE_HOST=fake-1`
+   A cloud-init image instead of Kairos: `make image FILE=... NAME=...` with a raw cloud image (`qemu-img convert -O raw`
+   a qcow2 first), then `make machine NAME=... LAYOUT=Generic`
 4. changed Beskar7 or the inspector? `make beskar7` or `make inspector`, `make machine-delete` and `make machine` again
 
 ## What gets installed

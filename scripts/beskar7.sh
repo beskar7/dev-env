@@ -22,8 +22,17 @@ build_dev() {
   log "building ${image} from ${BESKAR7_DIR}"
   make -C "${BESKAR7_DIR}" docker-build IMG="${image}"
   load_images "${image}"
-  # helm upgrade never touches CRDs, so the local chart's are applied directly.
-  kc apply --server-side --force-conflicts -f "${BESKAR7_DIR}/charts/${BESKAR7_CHART_NAME}/crds"
+}
+
+# install_crds applies the chart's CRDs directly, helm upgrade never touches them.
+install_crds() {
+  log "applying the Beskar7 CRDs"
+  if is_true "${BESKAR7_DEV}"; then
+    kc apply --server-side --force-conflicts -f "${BESKAR7_DIR}/charts/${BESKAR7_CHART_NAME}/crds"
+    return
+  fi
+  "${HELM}" show crds "${BESKAR7_CHART_NAME}" --repo "${BESKAR7_CHART_REPO}" --version "${BESKAR7_CHART_VERSION}" |
+    kc apply --server-side --force-conflicts -f -
 }
 
 install_chart() {
@@ -35,6 +44,8 @@ install_chart() {
     # The boot service relays boot scripts through the in-cluster callback Service.
     --set "callback.externalNames={${BESKAR7_CALLBACK_SERVICE}.${BESKAR7_NAMESPACE}.svc}"
     --set "cleaning.imageURL=${INSPECTOR_URL}"
+    # Generic image layouts need Beskar7 to set the Node's providerID, Kairos runs are unaffected.
+    --set "nodeProviderID.enabled=true"
     # The chart still renders its unused self-signed ClusterIssuer under this name.
     --set "certManager.issuer.name=${CALLBACK_CA_NAME}"
     --set "certManager.issuer.kind=Issuer"
@@ -73,6 +84,7 @@ main() {
   if is_true "${BESKAR7_DEV}"; then
     build_dev
   fi
+  install_crds
   install_chart
   log "Beskar7 ready, callback ${BESKAR7_URL_BASE}"
 }

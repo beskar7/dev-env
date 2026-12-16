@@ -10,6 +10,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 MACHINE_VARS='${HOSTS_NAMESPACE} ${MACHINE_HOST} ${INSPECTOR_URL} ${IMAGE_URL} ${IMAGE_DIGEST}'
 DIGEST_SUFFIX=".sha256"
 DIGEST_PREFIX="sha256:"
+LAYOUT_KAIROS="Kairos"
+LAYOUT_GENERIC="Generic"
 
 # image_digest prints the digest the boot service stored for IMAGE_NAME, from its sha256sum format file.
 image_digest() {
@@ -19,13 +21,25 @@ image_digest() {
   printf '%s%s' "${DIGEST_PREFIX}" "${sum%% *}"
 }
 
+# set_layout sets spec.targetImageLayout on the Beskar7Machine, only when it is not the default: Beskar7 releases
+# without the field reject it.
+set_layout() {
+  if [[ "${IMAGE_LAYOUT}" == "${LAYOUT_KAIROS}" ]]; then
+    cat
+    return
+  fi
+  "${YQ}" '(select(.kind == "Beskar7Machine") | .spec.targetImageLayout) = strenv(IMAGE_LAYOUT)'
+}
+
 create() {
+  [[ "${IMAGE_LAYOUT}" == "${LAYOUT_KAIROS}" || "${IMAGE_LAYOUT}" == "${LAYOUT_GENERIC}" ]] ||
+    die "LAYOUT must be ${LAYOUT_KAIROS} or ${LAYOUT_GENERIC}, not ${IMAGE_LAYOUT}"
   forward_boot_service
   export IMAGE_URL="http://${BOOT_ADDRESS}/images/${IMAGE_NAME}"
   export IMAGE_DIGEST
   IMAGE_DIGEST="$(image_digest)"
-  log "creating machine ${MACHINE_HOST} with ${IMAGE_URL} ${IMAGE_DIGEST}"
-  render "${MANIFESTS_DIR}/machine.yaml" "${MACHINE_VARS}" | kc apply --server-side -f -
+  log "creating machine ${MACHINE_HOST} with ${IMAGE_URL} ${IMAGE_DIGEST}, layout ${IMAGE_LAYOUT}"
+  render "${MANIFESTS_DIR}/machine.yaml" "${MACHINE_VARS}" | set_layout | kc apply --server-side -f -
 }
 
 delete() {
