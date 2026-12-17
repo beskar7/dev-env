@@ -1,0 +1,250 @@
+# A Kairos cluster with k0s: the control plane on fake-0, workers on fake-1 and fake-2.
+# Beskar7's templates/cluster-template-kairos-k0s.yaml with the dev env's values. Steps: docs/kairos.md.
+# Variables: ${TARGET_IMAGE_DIGEST} ${SSH_PUBLIC_KEY}
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: kairos
+  namespace: dev-env-hosts
+spec:
+  controlPlaneRef:
+    apiGroup: controlplane.cluster.x-k8s.io
+    kind: KairosControlPlane
+    name: kairos-control-plane
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: Beskar7Cluster
+    name: kairos
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: Beskar7Cluster
+metadata:
+  name: kairos
+  namespace: dev-env-hosts
+spec:
+  controlPlaneEndpoint:
+    host: 172.22.0.10
+    port: 6443
+---
+apiVersion: controlplane.cluster.x-k8s.io/v1beta2
+kind: KairosControlPlane
+metadata:
+  name: kairos-control-plane
+  namespace: dev-env-hosts
+spec:
+  replicas: 1
+  distribution: k0s
+  version: v1.34.8+k0s
+  machineTemplate:
+    spec:
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: Beskar7MachineTemplate
+        name: kairos-control-plane
+  kairosConfigTemplate:
+    name: kairos-control-plane
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: Beskar7MachineTemplate
+metadata:
+  name: kairos-control-plane
+  namespace: dev-env-hosts
+spec:
+  template:
+    spec:
+      inspectionImageURL: http://172.22.0.1/inspector
+      targetImageURL: http://172.22.0.1/images/kairos-k0s.raw
+      targetImageDigest: ${TARGET_IMAGE_DIGEST}
+      # Without a selector the control plane and the workers race for the same hosts.
+      hostSelector:
+        matchLabels:
+          dev.beskar7.io/host: fake-0
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KairosConfigTemplate
+metadata:
+  name: kairos-control-plane
+  namespace: dev-env-hosts
+spec:
+  template:
+    spec:
+      role: control-plane
+      distribution: k0s
+      kubernetesVersion: v1.34.8+k0s
+      userName: kairos
+      sshPublicKey: "${SSH_PUBLIC_KEY}"
+      # The Kairos provider sets up kube-vip only with 3 or 5 control planes, so with one it is done here.
+      files:
+      # k0s reads its config from here. The API server's cert has to cover the endpoint.
+      - path: /etc/k0s/k0s.yaml
+        permissions: "0644"
+        content: |
+          apiVersion: k0s.k0sproject.io/v1beta1
+          kind: ClusterConfig
+          metadata:
+            name: k0s
+          spec:
+            api:
+              sans:
+              - 172.22.0.10
+      manifests:
+      # The same kube-vip the Kairos provider runs with 3 or 5 control planes.
+      - name: kube-vip
+        file: kube-vip.yaml
+        content: |
+          apiVersion: v1
+          kind: ServiceAccount
+          metadata:
+            name: kube-vip
+            namespace: kube-system
+          ---
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: system:kube-vip-role
+          rules:
+          - apiGroups: [""]
+            resources: [services, services/status, nodes, endpoints]
+            verbs: [get, list, watch, update]
+          - apiGroups: [coordination.k8s.io]
+            resources: [leases]
+            verbs: [get, list, watch, update, create]
+          ---
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: system:kube-vip-binding
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: system:kube-vip-role
+          subjects:
+          - kind: ServiceAccount
+            name: kube-vip
+            namespace: kube-system
+          ---
+          apiVersion: apps/v1
+          kind: DaemonSet
+          metadata:
+            name: kube-vip
+            namespace: kube-system
+            labels:
+              app.kubernetes.io/name: kube-vip
+          spec:
+            selector:
+              matchLabels:
+                app.kubernetes.io/name: kube-vip
+            template:
+              metadata:
+                labels:
+                  app.kubernetes.io/name: kube-vip
+              spec:
+                serviceAccountName: kube-vip
+                hostNetwork: true
+                nodeSelector:
+                  node-role.kubernetes.io/control-plane: "true"
+                tolerations:
+                - key: node-role.kubernetes.io/control-plane
+                  operator: Exists
+                  effect: NoSchedule
+                containers:
+                - name: kube-vip
+                  image: ghcr.io/kube-vip/kube-vip:v0.8.7
+                  imagePullPolicy: IfNotPresent
+                  args: [manager]
+                  env:
+                  - name: vip_arp
+                    value: "true"
+                  - name: vip_interface
+                    value: enp1s0
+                  - name: address
+                    value: 172.22.0.10
+                  - name: port
+                    value: "6443"
+                  - name: cp_enable
+                    value: "true"
+                  - name: svc_enable
+                    value: "false"
+                  - name: vip_leaderelection
+                    value: "true"
+                  - name: vip_leaseduration
+                    value: "5"
+                  - name: vip_renewdeadline
+                    value: "3"
+                  - name: vip_retryperiod
+                    value: "1"
+                  # The node's own API server, reachable before the VIP and the pod network are up.
+                  - name: KUBERNETES_SERVICE_HOST
+                    value: 127.0.0.1
+                  - name: KUBERNETES_SERVICE_PORT
+                    value: "6443"
+                  securityContext:
+                    capabilities:
+                      add: [NET_ADMIN, NET_RAW]
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: MachineDeployment
+metadata:
+  name: kairos-md-0
+  namespace: dev-env-hosts
+spec:
+  clusterName: kairos
+  replicas: 2
+  selector:
+    matchLabels:
+      cluster.x-k8s.io/cluster-name: kairos
+      cluster.x-k8s.io/deployment-name: kairos-md-0
+  template:
+    metadata:
+      labels:
+        cluster.x-k8s.io/cluster-name: kairos
+        cluster.x-k8s.io/deployment-name: kairos-md-0
+    spec:
+      clusterName: kairos
+      version: v1.34.8+k0s
+      bootstrap:
+        configRef:
+          apiGroup: bootstrap.cluster.x-k8s.io
+          kind: KairosConfigTemplate
+          name: kairos-md-0
+      infrastructureRef:
+        apiGroup: infrastructure.cluster.x-k8s.io
+        kind: Beskar7MachineTemplate
+        name: kairos-md-0
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: Beskar7MachineTemplate
+metadata:
+  name: kairos-md-0
+  namespace: dev-env-hosts
+spec:
+  template:
+    spec:
+      inspectionImageURL: http://172.22.0.1/inspector
+      targetImageURL: http://172.22.0.1/images/kairos-k0s.raw
+      targetImageDigest: ${TARGET_IMAGE_DIGEST}
+      hostSelector:
+        matchExpressions:
+        - key: dev.beskar7.io/host
+          operator: In
+          values: [fake-1, fake-2]
+---
+apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
+kind: KairosConfigTemplate
+metadata:
+  name: kairos-md-0
+  namespace: dev-env-hosts
+spec:
+  template:
+    spec:
+      role: worker
+      distribution: k0s
+      kubernetesVersion: v1.34.8+k0s
+      serverAddress: https://172.22.0.10:6443
+      # Created by hand once the control plane is up; docs/kairos.md.
+      # A missing Secret holds the worker's bootstrap until it appears.
+      workerTokenSecretRef:
+        name: kairos-worker-token
+        key: token
+      userName: kairos
+      sshPublicKey: "${SSH_PUBLIC_KEY}"

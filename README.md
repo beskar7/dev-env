@@ -24,12 +24,15 @@ INSPECTOR_DEV=true` uses them from the start.
    a qcow2 first), then `make machine NAME=... LAYOUT=Generic`
 4. changed Beskar7 or the inspector? `make beskar7` or `make inspector`, `make machine-delete` and `make machine` again
 
+To turn the three hosts into a cluster, see [Cluster API](docs/capi.md), then [kubeadm](docs/kubeadm.md) or
+[Kairos with k0s](docs/kairos.md).
+
 ## What gets installed
 
 | Step of `make dev` | What |
 |---|---|
 | `cluster` | kind cluster `beskar7-dev` |
-| `capi` | cert-manager, Cluster API core and the kubeadm providers, via `clusterctl init` with ClusterTopology on |
+| `capi` | cert-manager, Cluster API core, the kubeadm providers and the Kairos ones (k0s, k3s), via `clusterctl init` with ClusterTopology on |
 | `beskar7` | the Beskar7 chart, with a small ECDSA callback CA and the callback advertised on `https://172.22.0.1:8082` |
 | `network` | Open vSwitch, ovs-cni and Multus: bridge `dev-switch`, the node on `172.22.0.1/24` on VLAN 100 |
 | `kubevirt` | the KubeVirt core (one replica each) and KubeVirtBMC |

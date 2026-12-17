@@ -1,0 +1,8 @@
+# clusterctl v1.13 does not know the Kairos providers, which the k0s and k3s cluster templates need.
+providers:
+  - name: "kairos-io"
+    url: "https://github.com/kairos-io/cluster-api-provider-kairos/releases/v0.3.2/bootstrap-components.yaml"
+    type: "BootstrapProvider"
+  - name: "kairos-io"
+    url: "https://github.com/kairos-io/cluster-api-provider-kairos/releases/v0.3.2/control-plane-components.yaml"
+    type: "ControlPlaneProvider"
