@@ -25,8 +25,6 @@ DEV_CONTEXT ?= kind-$(DEV_CLUSTER_NAME)
 # true builds and installs the sibling checkouts instead of the releases.
 BESKAR7_DEV ?= false
 INSPECTOR_DEV ?= false
-# false creates the fake hosts without enrolling them in Beskar7.
-ENROLL ?= true
 # The checkouts live in GOPATH, its first entry when it lists several.
 GOPATH_DIR ?= $(firstword $(subst :, ,$(shell $(GO) env GOPATH)))
 BESKAR7_SRC_DIR ?= $(GOPATH_DIR)/src/github.com/beskar7
@@ -35,16 +33,15 @@ INSPECTOR_DIR ?= $(BESKAR7_SRC_DIR)/beskar7-inspector
 
 SCRIPTS_DIR ?= scripts
 KAIROS_DIR ?= images/kairos
-# Boot test: the image to upload and boot, and the host it boots on.
+# Boot test: the image to upload and boot.
 FILE ?= $(CURDIR)/$(KAIROS_DIR)/out/kairos.raw
 NAME ?= kairos.raw
 # Kairos, or Generic for cloud-init images.
 LAYOUT ?= Kairos
-MACHINE_HOST ?= fake-0
 SCRIPT_ENV = KIND=$(KIND) HELM=$(HELM) CLUSTERCTL=$(CLUSTERCTL) YQ=$(YQ) KUBECTL=$(KUBECTL) DOCKER=$(DOCKER) \
 	DEV_CLUSTER_NAME=$(DEV_CLUSTER_NAME) DEV_CONTEXT=$(DEV_CONTEXT) \
-	BESKAR7_DEV=$(BESKAR7_DEV) BESKAR7_DIR=$(BESKAR7_DIR) INSPECTOR_DEV=$(INSPECTOR_DEV) INSPECTOR_DIR=$(INSPECTOR_DIR) ENROLL=$(ENROLL) \
-	IMAGE_FILE=$(FILE) IMAGE_NAME=$(NAME) IMAGE_LAYOUT=$(LAYOUT) MACHINE_HOST=$(MACHINE_HOST)
+	BESKAR7_DEV=$(BESKAR7_DEV) BESKAR7_DIR=$(BESKAR7_DIR) INSPECTOR_DEV=$(INSPECTOR_DEV) INSPECTOR_DIR=$(INSPECTOR_DIR) \
+	IMAGE_FILE=$(FILE) IMAGE_NAME=$(NAME) IMAGE_LAYOUT=$(LAYOUT)
 
 .DEFAULT_GOAL := help
 
@@ -54,7 +51,7 @@ help: ## Show this help
 
 .PHONY: dev
 dev: ## Bring everything up, idempotent (BESKAR7_DEV=true, INSPECTOR_DEV=true use your checkouts)
-	$(MAKE) cluster capi beskar7-install network kubevirt boot hosts
+	$(MAKE) cluster capi beskar7-install network kubevirt boot
 
 .PHONY: beskar7
 beskar7: ## Rebuild your Beskar7 checkout and reinstall it
@@ -72,7 +69,7 @@ endif
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/upload-image.sh
 
 .PHONY: machine
-machine: $(YQ) ## Boot MACHINE_HOST (fake-0) into the uploaded image NAME (kairos.raw), LAYOUT=Generic for cloud-init images
+machine: $(YQ) ## Boot the host of examples/machine into the uploaded image NAME (kairos.raw), LAYOUT=Generic for cloud-init images
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/machine.sh create
 
 .PHONY: machine-delete
@@ -85,7 +82,7 @@ down: $(KIND) ## Delete the kind cluster
 
 # The steps of make dev, each idempotent and runnable on its own.
 
-.PHONY: cluster capi beskar7-install network kubevirt boot hosts
+.PHONY: cluster capi beskar7-install network kubevirt boot
 cluster: $(KIND)
 	@$(KIND) get clusters | grep -qx $(DEV_CLUSTER_NAME) || $(KIND) create cluster --name $(DEV_CLUSTER_NAME)
 
@@ -103,9 +100,6 @@ kubevirt: $(HELM)
 
 boot: $(KIND)
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/boot.sh
-
-hosts:
-	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/hosts.sh create
 
 
 .PHONY: test

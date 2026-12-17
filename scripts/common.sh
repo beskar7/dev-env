@@ -86,21 +86,6 @@ IMAGE_NAME="${IMAGE_NAME:-kairos.raw}"
 # How the inspector places the per-host data: Kairos (COS_OEM) or Generic (cloud-init NoCloud config drive).
 IMAGE_LAYOUT="${IMAGE_LAYOUT:-Kairos}"
 
-# Fake hosts.
-HOSTS_NAMESPACE="${HOSTS_NAMESPACE:-dev-env-hosts}"
-NAD_NAME="${NAD_NAME:-provisioning}"
-HOST_PREFIX="${HOST_PREFIX:-fake}"
-# The host make machine boots.
-MACHINE_HOST="${MACHINE_HOST:-${HOST_PREFIX}-0}"
-COUNT="${COUNT:-3}"
-# false creates only the VMs and BMCs, leaving the PhysicalHosts to you.
-ENROLL="${ENROLL:-true}"
-CPU="${CPU:-2}"
-MEMORY="${MEMORY:-4Gi}"
-DISK="${DISK:-20Gi}"
-BMC_USERNAME="${BMC_USERNAME:-admin}"
-BMC_PASSWORD="${BMC_PASSWORD:-password}"
-
 # Derived: what hosts reach on the provisioning network.
 BESKAR7_URL_BASE="https://${BOOT_ADDRESS}:${BESKAR7_CALLBACK_PORT}"
 INSPECTOR_URL="http://${BOOT_ADDRESS}/inspector"

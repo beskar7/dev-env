@@ -1,10 +1,9 @@
 # Create a kubeadm cluster
 
-Creates the cluster `kubeadm` from [`examples/kubeadm/cluster.yaml`](../examples/kubeadm/cluster.yaml): Kubernetes
+Creates the cluster `kubeadm` from [`examples/kubeadm`](../examples/kubeadm): Kubernetes
 v1.37.1 on Ubuntu 24.04.
 
-Read [Cluster API in the dev env](capi.md) first, for what has to be ready. Run every command from the root of this
-repo.
+Read [Cluster API in the dev env](capi.md) first and run `make dev`. Run every command from the root of this repo.
 
 ## 1. Upload the image
 
@@ -22,7 +21,15 @@ The last line prints the digest you need in step 2:
 ==> uploaded http://172.22.0.1/images/ubuntu-2404-kube-v1.37.1.raw sha256:<hex>
 ```
 
-## 2. Create the cluster
+## 2. Create the hosts and the cluster
+
+Create the hosts once, they stay when you delete the cluster:
+
+```sh
+kubectl --context kind-beskar7-dev create -f examples/kubeadm/hosts.yaml
+```
+
+Then the cluster:
 
 ```sh
 export TARGET_IMAGE_DIGEST=sha256:<hex>

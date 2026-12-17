@@ -1,0 +1,315 @@
+# The hosts of the kairos cluster: for each, a VM, its Redfish BMC and the PhysicalHost that enrolls it in Beskar7.
+# Create it once, with kubectl create: the BMC owns the VM's runStrategy, so applying it again powers running hosts off.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kairos
+---
+# The provisioning VLAN on the fake switch.
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: provisioning
+  namespace: kairos
+  annotations:
+    # Schedules only on nodes where the bridge exists.
+    k8s.v1.cni.cncf.io/resourceName: ovs-cni.network.kubevirt.io/dev-switch
+spec:
+  config: |
+    {
+      "cniVersion": "0.4.0",
+      "type": "ovs",
+      "bridge": "dev-switch",
+      "vlan": 100
+    }
+---
+# kairos-cp-0, the control plane
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  # Not named after the VM: KubeVirtBMC uses the VM name for its own volumes.
+  name: kairos-cp-0-rootdisk
+  namespace: kairos
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: kairos-cp-0
+  namespace: kairos
+spec:
+  # Off until the BMC powers it on.
+  runStrategy: Halted
+  template:
+    spec:
+      domain:
+        cpu:
+          cores: 2
+        memory:
+          guest: 4Gi
+        machine:
+          type: q35
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false
+        # A guest reboot recreates the VMI, so a one-shot PXE boot is not repeated.
+        rebootPolicy: Terminate
+        devices:
+          disks:
+          - name: rootdisk
+            bootOrder: 1
+            disk:
+              bus: virtio
+          interfaces:
+          # A Redfish Pxe override boots from it first.
+          - name: provisioning
+            bridge: {}
+            macAddress: "02:00:00:00:03:00"
+            bootOrder: 2
+      networks:
+      - name: provisioning
+        multus:
+          networkName: provisioning
+      volumes:
+      - name: rootdisk
+        persistentVolumeClaim:
+          claimName: kairos-cp-0-rootdisk
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kairos-cp-0-bmc
+  namespace: kairos
+  # Beskar7 sends the credentials only to this BMC.
+  annotations:
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-addresses: kairos-cp-0-virtbmc.kairos.svc.cluster.local
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-insecure-transport: "true"
+type: Opaque
+stringData:
+  username: admin
+  password: password
+---
+apiVersion: bmc.kubevirt.io/v1beta1
+kind: VirtualMachineBMC
+metadata:
+  name: kairos-cp-0
+  namespace: kairos
+spec:
+  virtualMachineRef:
+    name: kairos-cp-0
+  authSecretRef:
+    name: kairos-cp-0-bmc
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: PhysicalHost
+metadata:
+  name: kairos-cp-0
+  namespace: kairos
+  labels:
+    node-role: control-plane
+  annotations:
+    # The boot service looks the host up by this MAC.
+    dev.beskar7.io/boot-mac-address: "02:00:00:00:03:00"
+spec:
+  redfishConnection:
+    address: http://kairos-cp-0-virtbmc.kairos.svc.cluster.local
+    credentialsSecretRef: kairos-cp-0-bmc
+---
+# kairos-worker-0
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  # Not named after the VM: KubeVirtBMC uses the VM name for its own volumes.
+  name: kairos-worker-0-rootdisk
+  namespace: kairos
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: kairos-worker-0
+  namespace: kairos
+spec:
+  # Off until the BMC powers it on.
+  runStrategy: Halted
+  template:
+    spec:
+      domain:
+        cpu:
+          cores: 2
+        memory:
+          guest: 4Gi
+        machine:
+          type: q35
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false
+        # A guest reboot recreates the VMI, so a one-shot PXE boot is not repeated.
+        rebootPolicy: Terminate
+        devices:
+          disks:
+          - name: rootdisk
+            bootOrder: 1
+            disk:
+              bus: virtio
+          interfaces:
+          # A Redfish Pxe override boots from it first.
+          - name: provisioning
+            bridge: {}
+            macAddress: "02:00:00:00:03:01"
+            bootOrder: 2
+      networks:
+      - name: provisioning
+        multus:
+          networkName: provisioning
+      volumes:
+      - name: rootdisk
+        persistentVolumeClaim:
+          claimName: kairos-worker-0-rootdisk
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kairos-worker-0-bmc
+  namespace: kairos
+  # Beskar7 sends the credentials only to this BMC.
+  annotations:
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-addresses: kairos-worker-0-virtbmc.kairos.svc.cluster.local
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-insecure-transport: "true"
+type: Opaque
+stringData:
+  username: admin
+  password: password
+---
+apiVersion: bmc.kubevirt.io/v1beta1
+kind: VirtualMachineBMC
+metadata:
+  name: kairos-worker-0
+  namespace: kairos
+spec:
+  virtualMachineRef:
+    name: kairos-worker-0
+  authSecretRef:
+    name: kairos-worker-0-bmc
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: PhysicalHost
+metadata:
+  name: kairos-worker-0
+  namespace: kairos
+  labels:
+    node-role: worker
+  annotations:
+    # The boot service looks the host up by this MAC.
+    dev.beskar7.io/boot-mac-address: "02:00:00:00:03:01"
+spec:
+  redfishConnection:
+    address: http://kairos-worker-0-virtbmc.kairos.svc.cluster.local
+    credentialsSecretRef: kairos-worker-0-bmc
+---
+# kairos-worker-1
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  # Not named after the VM: KubeVirtBMC uses the VM name for its own volumes.
+  name: kairos-worker-1-rootdisk
+  namespace: kairos
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: kairos-worker-1
+  namespace: kairos
+spec:
+  # Off until the BMC powers it on.
+  runStrategy: Halted
+  template:
+    spec:
+      domain:
+        cpu:
+          cores: 2
+        memory:
+          guest: 4Gi
+        machine:
+          type: q35
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false
+        # A guest reboot recreates the VMI, so a one-shot PXE boot is not repeated.
+        rebootPolicy: Terminate
+        devices:
+          disks:
+          - name: rootdisk
+            bootOrder: 1
+            disk:
+              bus: virtio
+          interfaces:
+          # A Redfish Pxe override boots from it first.
+          - name: provisioning
+            bridge: {}
+            macAddress: "02:00:00:00:03:02"
+            bootOrder: 2
+      networks:
+      - name: provisioning
+        multus:
+          networkName: provisioning
+      volumes:
+      - name: rootdisk
+        persistentVolumeClaim:
+          claimName: kairos-worker-1-rootdisk
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kairos-worker-1-bmc
+  namespace: kairos
+  # Beskar7 sends the credentials only to this BMC.
+  annotations:
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-addresses: kairos-worker-1-virtbmc.kairos.svc.cluster.local
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-insecure-transport: "true"
+type: Opaque
+stringData:
+  username: admin
+  password: password
+---
+apiVersion: bmc.kubevirt.io/v1beta1
+kind: VirtualMachineBMC
+metadata:
+  name: kairos-worker-1
+  namespace: kairos
+spec:
+  virtualMachineRef:
+    name: kairos-worker-1
+  authSecretRef:
+    name: kairos-worker-1-bmc
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: PhysicalHost
+metadata:
+  name: kairos-worker-1
+  namespace: kairos
+  labels:
+    node-role: worker
+  annotations:
+    # The boot service looks the host up by this MAC.
+    dev.beskar7.io/boot-mac-address: "02:00:00:00:03:02"
+spec:
+  redfishConnection:
+    address: http://kairos-worker-1-virtbmc.kairos.svc.cluster.local
+    credentialsSecretRef: kairos-worker-1-bmc

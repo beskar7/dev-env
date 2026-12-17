@@ -1,11 +1,11 @@
-# A kubeadm cluster on Ubuntu: the control plane on fake-0, workers on fake-1 and fake-2.
+# A kubeadm cluster on Ubuntu: one control plane and two workers, on the hosts of hosts.yaml.
 # Beskar7's templates/cluster-template.yaml with the dev env's values. Steps: docs/kubeadm.md.
 # Variables: ${TARGET_IMAGE_DIGEST} ${SSH_PUBLIC_KEY}
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: Cluster
 metadata:
   name: kubeadm
-  namespace: dev-env-hosts
+  namespace: kubeadm
 spec:
   clusterNetwork:
     pods:
@@ -27,7 +27,7 @@ apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7Cluster
 metadata:
   name: kubeadm
-  namespace: dev-env-hosts
+  namespace: kubeadm
 spec:
   controlPlaneEndpoint:
     host: 172.22.0.10
@@ -37,7 +37,7 @@ apiVersion: controlplane.cluster.x-k8s.io/v1beta2
 kind: KubeadmControlPlane
 metadata:
   name: kubeadm-control-plane
-  namespace: dev-env-hosts
+  namespace: kubeadm
 spec:
   replicas: 1
   version: v1.37.1
@@ -153,7 +153,7 @@ apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7MachineTemplate
 metadata:
   name: kubeadm-control-plane
-  namespace: dev-env-hosts
+  namespace: kubeadm
 spec:
   template:
     spec:
@@ -164,13 +164,13 @@ spec:
       # Without a selector the control plane and the workers race for the same hosts.
       hostSelector:
         matchLabels:
-          dev.beskar7.io/host: fake-0
+          node-role: control-plane
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachineDeployment
 metadata:
   name: kubeadm-md-0
-  namespace: dev-env-hosts
+  namespace: kubeadm
 spec:
   clusterName: kubeadm
   replicas: 2
@@ -200,7 +200,7 @@ apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7MachineTemplate
 metadata:
   name: kubeadm-md-0
-  namespace: dev-env-hosts
+  namespace: kubeadm
 spec:
   template:
     spec:
@@ -209,16 +209,14 @@ spec:
       targetImageDigest: ${TARGET_IMAGE_DIGEST}
       targetImageLayout: Generic
       hostSelector:
-        matchExpressions:
-        - key: dev.beskar7.io/host
-          operator: In
-          values: [fake-1, fake-2]
+        matchLabels:
+          node-role: worker
 ---
 apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
 kind: KubeadmConfigTemplate
 metadata:
   name: kubeadm-md-0
-  namespace: dev-env-hosts
+  namespace: kubeadm
 spec:
   template:
     spec:

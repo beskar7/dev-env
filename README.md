@@ -7,7 +7,7 @@ make dev              # bring everything up, released Beskar7 and inspector
 make beskar7          # rebuild your Beskar7 checkout and reinstall it
 make inspector        # rebuild your inspector checkout and serve it
 make image            # build the Kairos disk and upload it to the boot service
-make machine          # boot fake-0 into it, make machine-delete releases it
+make machine          # boot a host into it, make machine-delete releases it
 make down
 ```
 
@@ -16,15 +16,15 @@ INSPECTOR_DEV=true` uses them from the start.
 
 ## Workflow
 
-1. `make dev`, the hosts come up enrolled as `PhysicalHost`s and powered off
+1. `make dev`
 2. `make image`, or `make image FILE=... NAME=...` for an image you already have
-3. `make machine`: Beskar7 claims `fake-0`, powers it on, inspects it, writes the image and reboots it into it
-   (console login `kairos` / `kairos`). Another host: `make machine MACHINE_HOST=fake-1`
+3. `make machine`: creates the host `machine-0` the first time, then Beskar7 claims it, powers it on, inspects it,
+   writes the image and reboots it into it (console login `kairos` / `kairos`)
    A cloud-init image instead of Kairos: `make image FILE=... NAME=...` with a raw cloud image (`qemu-img convert -O raw`
    a qcow2 first), then `make machine NAME=... LAYOUT=Generic`
 4. changed Beskar7 or the inspector? `make beskar7` or `make inspector`, `make machine-delete` and `make machine` again
 
-To turn the three hosts into a cluster, see [Cluster API](docs/capi.md), then [kubeadm](docs/kubeadm.md) or
+For a whole cluster, see [Cluster API](docs/capi.md), then [kubeadm](docs/kubeadm.md) or
 [Kairos with k0s](docs/kairos.md).
 
 ## What gets installed
@@ -37,12 +37,27 @@ To turn the three hosts into a cluster, see [Cluster API](docs/capi.md), then [k
 | `network` | Open vSwitch, ovs-cni and Multus: bridge `dev-switch`, the node on `172.22.0.1/24` on VLAN 100 |
 | `kubevirt` | the KubeVirt core (one replica each) and KubeVirtBMC |
 | `boot` | dnsmasq (DHCP, TFTP `ipxe.efi`) and the boot service (`/boot.ipxe`, `/inspector/*`, `/images/*`) on `172.22.0.1` |
-| `hosts` | `COUNT` VMs (default 3) with Redfish BMCs and NICs `02:00:00:00:00:0X` on the provisioning VLAN, each enrolled as a `PhysicalHost` |
 
 The boot service serves the inspector and OS images (`make image`).
 
 ## Hosts
 
-Each host `fake-N` gets a `PhysicalHost` labelled `dev.beskar7.io/host: fake-N`, its BMC at
-`http://fake-N-virtbmc.dev-env-hosts.svc.cluster.local` and the `dev.beskar7.io/boot-mac-address` annotation the boot
-service maps a PXE boot by. `make hosts ENROLL=false` skips the `PhysicalHost`s, to enroll them yourself.
+`make dev` creates no hosts. Each example brings its own, in its own namespace:
+
+| Example | Namespace | Hosts |
+|---|---|---|
+| [`examples/machine`](examples/machine) | `machine` | `machine-0`, created by `make machine` |
+| [`examples/kubeadm`](examples/kubeadm) | `kubeadm` | one control plane, two workers |
+| [`examples/kairos`](examples/kairos) | `kairos` | one control plane, two workers |
+
+A host in `hosts.yaml` is a VM, its Redfish BMC and the `PhysicalHost` that enrolls it. The boot service finds a host
+by its `dev.beskar7.io/boot-mac-address` annotation, so every host needs its own MAC. A running host takes 4Gi of
+memory.
+
+Create `hosts.yaml` with `kubectl create`, not `apply`: applying it again powers running hosts off. To remove the hosts
+of an example, delete its `PhysicalHost`s first, while their BMCs still answer:
+
+```sh
+kubectl -n machine delete physicalhosts --all
+kubectl delete -f examples/machine/hosts.yaml
+```

@@ -1,13 +1,12 @@
-# Boot test for one host: Beskar7 claims it, writes the image and the host reboots into it. No Kubernetes on the
-# host: the Machine carries its user-data directly, so no bootstrap or control plane provider is involved.
-# Variables: ${HOSTS_NAMESPACE} ${MACHINE_HOST} ${INSPECTOR_URL} ${IMAGE_URL} ${IMAGE_DIGEST}
+# Boot test for the host of hosts.yaml, created by make machine: Beskar7 claims it, writes the image and the host
+# reboots into it. No Kubernetes on the host: the Machine carries its user-data directly, so no bootstrap or control
+# plane provider is involved.
+# Variables: ${INSPECTOR_URL} ${IMAGE_URL} ${IMAGE_DIGEST}
 apiVersion: v1
 kind: Secret
 metadata:
   name: boot-test-userdata
-  namespace: ${HOSTS_NAMESPACE}
-  labels:
-    app.kubernetes.io/part-of: beskar7-dev-env
+  namespace: machine
 type: cluster.x-k8s.io/secret
 stringData:
   format: cloud-config
@@ -24,12 +23,10 @@ apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7Cluster
 metadata:
   name: boot-test
-  namespace: ${HOSTS_NAMESPACE}
-  labels:
-    app.kubernetes.io/part-of: beskar7-dev-env
+  namespace: machine
 spec:
   controlPlaneEndpoint:
-    host: 172.22.0.10
+    host: 172.22.0.12
     port: 6443
   # The second opt-in, besides the manager flag, a Generic image layout needs.
   setNodeProviderID: true
@@ -38,9 +35,7 @@ apiVersion: cluster.x-k8s.io/v1beta2
 kind: Cluster
 metadata:
   name: boot-test
-  namespace: ${HOSTS_NAMESPACE}
-  labels:
-    app.kubernetes.io/part-of: beskar7-dev-env
+  namespace: machine
 spec:
   infrastructureRef:
     apiGroup: infrastructure.cluster.x-k8s.io
@@ -50,14 +45,9 @@ spec:
 apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7Machine
 metadata:
-  name: ${MACHINE_HOST}
-  namespace: ${HOSTS_NAMESPACE}
-  labels:
-    app.kubernetes.io/part-of: beskar7-dev-env
+  name: machine-0
+  namespace: machine
 spec:
-  hostSelector:
-    matchLabels:
-      dev.beskar7.io/host: ${MACHINE_HOST}
   inspectionImageURL: ${INSPECTOR_URL}
   targetImageURL: ${IMAGE_URL}
   targetImageDigest: ${IMAGE_DIGEST}
@@ -66,10 +56,8 @@ spec:
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: Machine
 metadata:
-  name: ${MACHINE_HOST}
-  namespace: ${HOSTS_NAMESPACE}
-  labels:
-    app.kubernetes.io/part-of: beskar7-dev-env
+  name: machine-0
+  namespace: machine
 spec:
   clusterName: boot-test
   bootstrap:
@@ -77,4 +65,4 @@ spec:
   infrastructureRef:
     apiGroup: infrastructure.cluster.x-k8s.io
     kind: Beskar7Machine
-    name: ${MACHINE_HOST}
+    name: machine-0

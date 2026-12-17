@@ -1,11 +1,11 @@
-# A Kairos cluster with k0s: the control plane on fake-0, workers on fake-1 and fake-2.
+# A Kairos cluster with k0s: one control plane and two workers, on the hosts of hosts.yaml.
 # Beskar7's templates/cluster-template-kairos-k0s.yaml with the dev env's values. Steps: docs/kairos.md.
 # Variables: ${TARGET_IMAGE_DIGEST} ${SSH_PUBLIC_KEY}
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: Cluster
 metadata:
   name: kairos
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   controlPlaneRef:
     apiGroup: controlplane.cluster.x-k8s.io
@@ -20,17 +20,17 @@ apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7Cluster
 metadata:
   name: kairos
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   controlPlaneEndpoint:
-    host: 172.22.0.10
+    host: 172.22.0.11
     port: 6443
 ---
 apiVersion: controlplane.cluster.x-k8s.io/v1beta2
 kind: KairosControlPlane
 metadata:
   name: kairos-control-plane
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   replicas: 1
   distribution: k0s
@@ -48,7 +48,7 @@ apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7MachineTemplate
 metadata:
   name: kairos-control-plane
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   template:
     spec:
@@ -58,13 +58,13 @@ spec:
       # Without a selector the control plane and the workers race for the same hosts.
       hostSelector:
         matchLabels:
-          dev.beskar7.io/host: fake-0
+          node-role: control-plane
 ---
 apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
 kind: KairosConfigTemplate
 metadata:
   name: kairos-control-plane
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   template:
     spec:
@@ -86,7 +86,7 @@ spec:
           spec:
             api:
               sans:
-              - 172.22.0.10
+              - 172.22.0.11
       manifests:
       # The same kube-vip the Kairos provider runs with 3 or 5 control planes.
       - name: kube-vip
@@ -158,7 +158,7 @@ spec:
                   - name: vip_interface
                     value: enp1s0
                   - name: address
-                    value: 172.22.0.10
+                    value: 172.22.0.11
                   - name: port
                     value: "6443"
                   - name: cp_enable
@@ -186,7 +186,7 @@ apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachineDeployment
 metadata:
   name: kairos-md-0
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   clusterName: kairos
   replicas: 2
@@ -216,7 +216,7 @@ apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
 kind: Beskar7MachineTemplate
 metadata:
   name: kairos-md-0
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   template:
     spec:
@@ -224,23 +224,21 @@ spec:
       targetImageURL: http://172.22.0.1/images/kairos-k0s.raw
       targetImageDigest: ${TARGET_IMAGE_DIGEST}
       hostSelector:
-        matchExpressions:
-        - key: dev.beskar7.io/host
-          operator: In
-          values: [fake-1, fake-2]
+        matchLabels:
+          node-role: worker
 ---
 apiVersion: bootstrap.cluster.x-k8s.io/v1beta2
 kind: KairosConfigTemplate
 metadata:
   name: kairos-md-0
-  namespace: dev-env-hosts
+  namespace: kairos
 spec:
   template:
     spec:
       role: worker
       distribution: k0s
       kubernetesVersion: v1.34.8+k0s
-      serverAddress: https://172.22.0.10:6443
+      serverAddress: https://172.22.0.11:6443
       # Created by hand once the control plane is up; docs/kairos.md.
       # A missing Secret holds the worker's bootstrap until it appears.
       workerTokenSecretRef:

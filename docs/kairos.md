@@ -1,10 +1,9 @@
 # Create a Kairos cluster with k0s
 
-Creates the cluster `kairos` from [`examples/kairos/cluster.yaml`](../examples/kairos/cluster.yaml): k0s v1.34.8+k0s on
+Creates the cluster `kairos` from [`examples/kairos`](../examples/kairos): k0s v1.34.8+k0s on
 Kairos.
 
-Read [Cluster API in the dev env](capi.md) first, for what has to be ready. Run every command from the root of this
-repo.
+Read [Cluster API in the dev env](capi.md) first and run `make dev`. Run every command from the root of this repo.
 
 ## 1. Build and upload the image
 
@@ -22,7 +21,15 @@ The last line prints the digest you need in step 2:
 ==> uploaded http://172.22.0.1/images/kairos-k0s.raw sha256:<hex>
 ```
 
-## 2. Create the cluster
+## 2. Create the hosts and the cluster
+
+Create the hosts once, they stay when you delete the cluster:
+
+```sh
+kubectl --context kind-beskar7-dev create -f examples/kairos/hosts.yaml
+```
+
+Then the cluster:
 
 ```sh
 export TARGET_IMAGE_DIGEST=sha256:<hex>
@@ -38,7 +45,7 @@ Values in the template worth knowing:
 
 | Value | Why |
 |---|---|
-| `172.22.0.10` | A free address on the provisioning network, outside the DHCP range `172.22.0.100` to `172.22.0.199`. kube-vip claims it for the Kubernetes API. |
+| `172.22.0.11` | A free address on the provisioning network, outside the DHCP range `172.22.0.100` to `172.22.0.199`. kube-vip claims it for the Kubernetes API. |
 | `enp1s0` | The hosts' NIC as Kairos names it. kube-vip announces the address on it. |
 
 The Kairos provider sets up kube-vip only with 3 or 5 control planes. With one, the template does it itself: `files`
@@ -51,8 +58,8 @@ The workers join with a token from the running control plane. Once it is up:
 
 ```sh
 ssh -o ProxyCommand="docker exec -i beskar7-dev-control-plane bash -c 'exec 3<>/dev/tcp/%h/%p; cat <&3 & exec cat >&3'" \
-  kairos@172.22.0.10 'sudo k0s token create --role=worker' | tr -d '\n' > worker-token
-kubectl --context kind-beskar7-dev -n dev-env-hosts create secret generic kairos-worker-token \
+  kairos@172.22.0.11 'sudo k0s token create --role=worker' | tr -d '\n' > worker-token
+kubectl --context kind-beskar7-dev -n kairos create secret generic kairos-worker-token \
   --from-file=token=worker-token
 rm -f worker-token
 ```
@@ -69,7 +76,7 @@ The workers continue on their own. k0s brings its own pod network, so there is n
 |---|---|
 | `no matches for kind "KairosControlPlane"` | The Kairos providers are missing, see [What is installed](capi.md#what-is-installed). |
 | The control plane waits on `KubeconfigReady` | The node could not push its kubeconfig to the kind cluster. Run `make capi` to set the address again, and recreate the cluster. |
-| Nothing answers on `172.22.0.10` | The NIC name. Log in on the VNC console, compare `ip link` with `vip_interface` in the template, and check the kube-vip pod with `sudo k0s kubectl -n kube-system get pods`. |
+| Nothing answers on `172.22.0.11` | The NIC name. Log in on the VNC console, compare `ip link` with `vip_interface` in the template, and check the kube-vip pod with `sudo k0s kubectl -n kube-system get pods`. |
 | The workers never start | The `kairos-worker-token` Secret from step 3. |
 
 For anything else, see [Cluster API in the dev env](capi.md#troubleshooting).
