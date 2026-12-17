@@ -15,18 +15,31 @@ KAIROS_BOOTSTRAP_NAMESPACE="capi-kairos-bootstrap-system"
 KAIROS_BOOTSTRAP_DEPLOYMENT="capi-kairos-bootstrap-controller-manager"
 MANAGEMENT_API_PORT=6443
 
-install_providers() {
-  if kc -n "${CAPI_NAMESPACE}" get deployment "${CAPI_DEPLOYMENT}" >/dev/null 2>&1; then
-    log "Cluster API already installed, skipping (run 'make down' to start over)"
-    return
-  fi
-  log "installing Cluster API ${CAPI_VERSION} with the kubeadm and Kairos providers"
+deployment_exists() {
+  kc -n "$1" get deployment "$2" >/dev/null 2>&1
+}
+
+# init_providers runs clusterctl init for the given providers.
+init_providers() {
   # ClusterClass and topology Clusters.
   CLUSTER_TOPOLOGY=true "${CLUSTERCTL}" init --config "${CLUSTERCTL_CONFIG}" --kubeconfig-context "${DEV_CONTEXT}" \
-    --core "cluster-api:${CAPI_VERSION}" \
-    --bootstrap "kubeadm:${CAPI_VERSION},${KAIROS_PROVIDER}" \
-    --control-plane "kubeadm:${CAPI_VERSION},${KAIROS_PROVIDER}" \
-    --wait-providers --wait-provider-timeout "$((10 * 60))"
+    "$@" --wait-providers --wait-provider-timeout "$((10 * 60))"
+}
+
+install_providers() {
+  if ! deployment_exists "${CAPI_NAMESPACE}" "${CAPI_DEPLOYMENT}"; then
+    log "installing Cluster API ${CAPI_VERSION} with the kubeadm and Kairos providers"
+    init_providers --core "cluster-api:${CAPI_VERSION}" \
+      --bootstrap "kubeadm:${CAPI_VERSION},${KAIROS_PROVIDER}" \
+      --control-plane "kubeadm:${CAPI_VERSION},${KAIROS_PROVIDER}"
+    return
+  fi
+  log "Cluster API already installed, skipping (run 'make down' to start over)"
+  # A cluster from before the Kairos providers were added.
+  if ! deployment_exists "${KAIROS_BOOTSTRAP_NAMESPACE}" "${KAIROS_BOOTSTRAP_DEPLOYMENT}"; then
+    log "adding the missing Kairos providers"
+    init_providers --bootstrap "${KAIROS_PROVIDER}" --control-plane "${KAIROS_PROVIDER}"
+  fi
 }
 
 # node_address is the kind node's own address: hosts route to it, and the API server's cert covers it, not BOOT_ADDRESS.

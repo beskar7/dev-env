@@ -27,15 +27,8 @@ Beskar7, the infrastructure provider, comes from its Helm chart.
 clusterctl v1.13 does not know the Kairos providers, so `.cluster-api/clusterctl.yaml` declares them and pins their
 version. Pass `--config .cluster-api/clusterctl.yaml` to any clusterctl command that installs or upgrades providers.
 
-A dev env created before the Kairos providers were added does not have them. Run `make down` and `make dev`, or add
-them once:
-
-```sh
-bin/clusterctl-v1.13.9 init --config .cluster-api/clusterctl.yaml \
-  --kubeconfig-context kind-beskar7-dev \
-  --bootstrap kairos-io --control-plane kairos-io --wait-providers
-make capi
-```
+`make capi` adds the Kairos providers to a dev env created before they were. It does not upgrade Cluster API: for a new
+version, run `make down` and `make dev`.
 
 ## The examples
 
