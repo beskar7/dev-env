@@ -42,6 +42,11 @@ func TestMatchHost(t *testing.T) {
 			want:  "fake-1",
 		},
 		{
+			name:  "host in onboarding",
+			hosts: []infrav1.PhysicalHost{testHost("fake-1", infrav1.StateOnboarding, testMAC)},
+			want:  "fake-1",
+		},
+		{
 			name:  "second MAC in a list",
 			hosts: []infrav1.PhysicalHost{testHost("fake-1", infrav1.StateInUse, "aa:bb:cc:dd:ee:ff, 02:00:00:00:00:01")},
 			want:  "fake-1",

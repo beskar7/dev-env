@@ -116,6 +116,10 @@ metadata:
     # The boot service looks the host up by this MAC.
     dev.beskar7.io/boot-mac-address: "02:00:00:00:02:00"
 spec:
+  # Inspected once registered, and claimable only after that. Needs a Beskar7 newer than v0.16.0: make beskar7.
+  inspection:
+    imageURL: http://172.22.0.1/inspector
+    policy: OnRegistration
   redfishConnection:
     address: http://kubeadm-cp-0-virtbmc.kubeadm.svc.cluster.local
     credentialsSecretRef: kubeadm-cp-0-bmc
@@ -213,6 +217,10 @@ metadata:
     # The boot service looks the host up by this MAC.
     dev.beskar7.io/boot-mac-address: "02:00:00:00:02:01"
 spec:
+  # Inspected once registered, and claimable only after that. Needs a Beskar7 newer than v0.16.0: make beskar7.
+  inspection:
+    imageURL: http://172.22.0.1/inspector
+    policy: OnRegistration
   redfishConnection:
     address: http://kubeadm-worker-0-virtbmc.kubeadm.svc.cluster.local
     credentialsSecretRef: kubeadm-worker-0-bmc
@@ -310,6 +318,10 @@ metadata:
     # The boot service looks the host up by this MAC.
     dev.beskar7.io/boot-mac-address: "02:00:00:00:02:02"
 spec:
+  # Inspected once registered, and claimable only after that. Needs a Beskar7 newer than v0.16.0: make beskar7.
+  inspection:
+    imageURL: http://172.22.0.1/inspector
+    policy: OnRegistration
   redfishConnection:
     address: http://kubeadm-worker-1-virtbmc.kubeadm.svc.cluster.local
     credentialsSecretRef: kubeadm-worker-1-bmc
