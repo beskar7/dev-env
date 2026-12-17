@@ -155,6 +155,24 @@ forward_boot_service() {
   die "port-forward to ${service} did not become ready"
 }
 
+# image_digest NAME prints the digest the boot service stored for an uploaded image, from its sha256sum format file.
+image_digest() {
+  local sum
+  sum="$(curl -fsS "$(boot_service_url "images/$1.sha256")")" ||
+    die "no $1 on the boot service, upload it with 'make image' first"
+  printf 'sha256:%s' "${sum%% *}"
+}
+
+# create_hosts DIR NAMESPACE VM creates DIR/hosts.yaml unless VM exists: after that the BMCs own the VMs' runStrategy,
+# the hosts' power.
+create_hosts() {
+  if kc -n "$2" get virtualmachine "$3" >/dev/null 2>&1; then
+    return
+  fi
+  log "creating the hosts of $2"
+  kc create -f "$1/hosts.yaml"
+}
+
 # boot_service_url PATH is the forwarded boot service URL of PATH.
 boot_service_url() {
   printf 'http://127.0.0.1:%s/%s' "${BOOT_LOCAL_PORT}" "$1"

@@ -8,6 +8,7 @@ make beskar7          # rebuild your Beskar7 checkout and reinstall it
 make inspector        # rebuild your inspector checkout and serve it
 make image            # build the Kairos disk and upload it to the boot service
 make machine          # boot a host into it, make machine-delete releases it
+make kubeadm          # create a kubeadm cluster, see docs/kubeadm.md
 make down
 ```
 

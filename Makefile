@@ -76,6 +76,10 @@ machine: $(YQ) ## Boot the host of examples/machine into the uploaded image NAME
 machine-delete: ## Delete the machine, releasing its host
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/machine.sh delete
 
+.PHONY: kubeadm
+kubeadm: $(YQ) ## Create the cluster of examples/kubeadm, its image uploaded with make image
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/cluster.sh kubeadm
+
 .PHONY: down
 down: $(KIND) ## Delete the kind cluster
 	$(KIND) delete cluster --name $(DEV_CLUSTER_NAME)

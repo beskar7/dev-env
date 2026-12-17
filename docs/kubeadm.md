@@ -15,29 +15,16 @@ You need a raw GPT disk image with kubeadm, the kubelet, containerd and cloud-in
 make image FILE=/path/to/ubuntu-2404-kube-v1.37.1.raw NAME=ubuntu-2404-kube-v1.37.1.raw
 ```
 
-The last line prints the digest you need in step 2:
-
-```
-==> uploaded http://172.22.0.1/images/ubuntu-2404-kube-v1.37.1.raw sha256:<hex>
-```
+Keep the `NAME`, the cluster template boots that image.
 
 ## 2. Create the hosts and the cluster
 
-Create the hosts once, they stay when you delete the cluster:
-
 ```sh
-kubectl --context kind-beskar7-dev create -f examples/kubeadm/hosts.yaml
+make kubeadm
 ```
 
-Then the cluster:
-
-```sh
-export TARGET_IMAGE_DIGEST=sha256:<hex>
-export SSH_PUBLIC_KEY="$(cat ~/.ssh/id_ed25519.pub)"
-
-bin/clusterctl-v1.13.9 generate yaml --from examples/kubeadm/cluster.yaml \
-  | kubectl --context kind-beskar7-dev apply -f -
-```
+This creates the hosts if they do not exist yet, the pod network, then the cluster. It reads the image's digest from
+the boot service and your SSH key from `~/.ssh/id_ed25519.pub`. For another key, set `SSH_PUBLIC_KEY`.
 
 [Watch the hosts come up](capi.md#watch-the-hosts-come-up). The workers start once the control plane is initialized.
 
@@ -48,26 +35,24 @@ Values in the template worth knowing:
 | `172.22.0.10` | A free address on the provisioning network, outside the DHCP range `172.22.0.100` to `172.22.0.199`. kube-vip claims it for the Kubernetes API. |
 | `enp1s0` | The hosts' NIC as Ubuntu names it. kube-vip announces the address on it. |
 
-## 3. Install a pod network
+## Pod network
 
-Do this once the control plane is initialized. Its Node stays `NotReady` until a pod network is installed.
-
-Copy the kubeconfig into the kind node as in [Access the cluster](capi.md#access-the-cluster), then:
-
-```sh
-docker exec beskar7-dev-control-plane kubectl --kubeconfig /root/kubeadm.kubeconfig apply \
-  -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
-```
-
-Flannel's default pod network, `10.244.0.0/16`, is also the template's. To use another one, change it in both.
+Cluster API installs Flannel on its own once the control plane's API server answers. `examples/kubeadm/flannel.yaml`
+holds Flannel's manifest in a ConfigMap and a `ClusterResourceSet` that applies it to every `Cluster` in the namespace
+labelled `cni: flannel`.
 
 The control plane turns `Ready` shortly after Flannel starts. The workers join as their hosts finish provisioning.
+
+- **Another pod CIDR**: change `10.244.0.0/16` in both `flannel.yaml` and `cluster.yaml`.
+- **Another pod network**: replace the manifest in the ConfigMap. Any YAML works.
+
+It is applied once. A later change to `flannel.yaml` only reaches new clusters.
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
 | The control plane boots but never initializes | The NIC name. Read the boot messages on the VNC console and compare it with `vip_interface` in the template. |
-| Nodes stay `NotReady` | The Flannel pods in the `kube-flannel` namespace. |
+| Nodes stay `NotReady` | That Flannel was applied: `kubectl -n kubeadm describe clusterresourceset,clusterresourcesetbinding`. Then the pods in the new cluster's `kube-flannel` namespace. |
 
 For anything else, see [Cluster API in the dev env](capi.md#troubleshooting).

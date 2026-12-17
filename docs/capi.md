@@ -32,25 +32,33 @@ version, run `make down` and `make dev`.
 
 ## The examples
 
-Each example is two files:
+Each example has these files:
 
 - `hosts.yaml`: one control plane host and two workers. Each is a VM, its Redfish BMC and a `PhysicalHost`, labelled
   `node-role: control-plane` or `node-role: worker`.
 - `cluster.yaml`: Beskar7's own cluster template with the values of this dev env filled in. It picks the hosts by those
   labels.
+- `flannel.yaml`, kubeadm only: the pod network, which Cluster API installs. k0s brings its own.
 
-Two values are yours to set, `TARGET_IMAGE_DIGEST` and `SSH_PUBLIC_KEY`. `clusterctl generate yaml` fills them in.
+`make kubeadm` creates all of the kubeadm example. Kairos still takes manual steps, see [its guide](kairos.md).
+`kubectl apply -f` on an example's directory does not work: `cluster.yaml` is a template, and `TARGET_IMAGE_DIGEST` and
+`SSH_PUBLIC_KEY` have to be filled in first.
 
 For another image, change `targetImageURL` and every Kubernetes version in the template. The version must be exactly
 the one the image's kubelet reports.
 
-## Create the hosts
-
-After `make dev`, set `CLUSTER` to the example's name. It is also its namespace, and the commands below use it:
+The commands below use `CLUSTER`, the example's name and namespace:
 
 ```sh
 CLUSTER=kubeadm   # or kairos
 kubectl config use-context kind-beskar7-dev
+```
+
+## Create only the hosts
+
+`make kubeadm` does this for you. To create the hosts without a cluster:
+
+```sh
 kubectl create -f "examples/$CLUSTER/hosts.yaml"
 kubectl -n "$CLUSTER" wait physicalhosts --all --for=jsonpath='{.status.state}'=Available --timeout=5m
 ```
