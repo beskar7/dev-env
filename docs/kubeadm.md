@@ -35,7 +35,7 @@ Then the cluster:
 export TARGET_IMAGE_DIGEST=sha256:<hex>
 export SSH_PUBLIC_KEY="$(cat ~/.ssh/id_ed25519.pub)"
 
-bin/clusterctl-v1.13.8 generate yaml --from examples/kubeadm/cluster.yaml \
+bin/clusterctl-v1.13.9 generate yaml --from examples/kubeadm/cluster.yaml \
   | kubectl --context kind-beskar7-dev apply -f -
 ```
 

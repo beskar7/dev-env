@@ -31,7 +31,7 @@ A dev env created before the Kairos providers were added does not have them. Run
 them once:
 
 ```sh
-bin/clusterctl-v1.13.8 init --config .cluster-api/clusterctl.yaml \
+bin/clusterctl-v1.13.9 init --config .cluster-api/clusterctl.yaml \
   --kubeconfig-context kind-beskar7-dev \
   --bootstrap kairos-io --control-plane kairos-io --wait-providers
 make capi
@@ -85,7 +85,7 @@ The VNC session drops when the host reboots. Run the command again to reconnect.
 The provisioning network exists only inside the kind node, so run kubectl for the new cluster from there:
 
 ```sh
-bin/clusterctl-v1.13.8 get kubeconfig "$CLUSTER" -n "$CLUSTER" > "$CLUSTER.kubeconfig"
+bin/clusterctl-v1.13.9 get kubeconfig "$CLUSTER" -n "$CLUSTER" > "$CLUSTER.kubeconfig"
 docker cp "$CLUSTER.kubeconfig" "beskar7-dev-control-plane:/root/$CLUSTER.kubeconfig"
 docker exec beskar7-dev-control-plane kubectl --kubeconfig "/root/$CLUSTER.kubeconfig" get nodes -o wide
 ```

@@ -8,7 +8,7 @@ LOCALBIN ?= $(CURDIR)/bin
 KIND_VERSION ?= v0.33.0
 HELM_VERSION ?= v4.2.2
 # Matches sigs.k8s.io/cluster-api in Beskar7's go.mod.
-CLUSTERCTL_VERSION ?= v1.13.8
+CLUSTERCTL_VERSION ?= v1.13.9
 YQ_VERSION ?= v4.55.1
 
 # Downloaded binaries carry their version in the name, so bumping a version downloads it again.
