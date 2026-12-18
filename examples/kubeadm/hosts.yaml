@@ -119,6 +119,9 @@ spec:
   redfishConnection:
     address: http://kubeadm-cp-0-virtbmc.kubeadm.svc.cluster.local
     credentialsSecretRef: kubeadm-cp-0-bmc
+  inspector:
+    # Also on the serial console, so the inspector shows in the virt-launcher pod logs.
+    console: ["tty0", "ttyS0,115200n8"]
 ---
 # kubeadm-worker-0
 apiVersion: v1
@@ -216,6 +219,9 @@ spec:
   redfishConnection:
     address: http://kubeadm-worker-0-virtbmc.kubeadm.svc.cluster.local
     credentialsSecretRef: kubeadm-worker-0-bmc
+  inspector:
+    # Also on the serial console, so the inspector shows in the virt-launcher pod logs.
+    console: ["tty0", "ttyS0,115200n8"]
 ---
 # kubeadm-worker-1
 apiVersion: v1
@@ -313,3 +319,6 @@ spec:
   redfishConnection:
     address: http://kubeadm-worker-1-virtbmc.kubeadm.svc.cluster.local
     credentialsSecretRef: kubeadm-worker-1-bmc
+  inspector:
+    # Also on the serial console, so the inspector shows in the virt-launcher pod logs.
+    console: ["tty0", "ttyS0,115200n8"]

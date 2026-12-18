@@ -117,3 +117,6 @@ spec:
   redfishConnection:
     address: http://machine-0-virtbmc.machine.svc.cluster.local
     credentialsSecretRef: machine-0-bmc
+  inspector:
+    # Also on the serial console, so the inspector shows in the virt-launcher pod logs.
+    console: ["tty0", "ttyS0,115200n8"]
