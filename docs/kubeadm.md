@@ -8,8 +8,8 @@ Read [Cluster API in the dev env](capi.md) first and run `make dev`. Run every c
 ## 1. Upload the image
 
 You need a raw GPT disk image with kubeadm, the kubelet, containerd and cloud-init with the `NoCloud` datasource.
-[capi-nocloud-images](https://github.com/patrostkowski/capi-nocloud-images) builds one with
-`make build OS=ubuntu-2404 VERSION=v1.37 FORMAT=raw`.
+This repo does not build or ship one, so bring your own. Its kubelet must be v1.37.1, the version in the cluster
+template.
 
 ```sh
 make image FILE=/path/to/ubuntu-2404-kube-v1.37.1.raw NAME=ubuntu-2404-kube-v1.37.1.raw

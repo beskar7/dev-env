@@ -35,7 +35,8 @@ SCRIPTS_DIR ?= scripts
 KAIROS_DIR ?= images/kairos
 # Boot test: the image to upload and boot.
 FILE ?= $(CURDIR)/$(KAIROS_DIR)/out/kairos.raw
-NAME ?= kairos.raw
+KAIROS_IMAGE_NAME = kairos.raw
+NAME ?= $(KAIROS_IMAGE_NAME)
 # Kairos, or Generic for cloud-init images.
 LAYOUT ?= Kairos
 SCRIPT_ENV = KIND=$(KIND) HELM=$(HELM) CLUSTERCTL=$(CLUSTERCTL) YQ=$(YQ) KUBECTL=$(KUBECTL) DOCKER=$(DOCKER) \
@@ -63,7 +64,9 @@ inspector: ## Rebuild your inspector checkout and serve it
 
 .PHONY: image
 image: ## Build the Kairos disk and upload it, or upload FILE=path as NAME=name
-ifneq ($(origin FILE),command line)
+ifeq ($(origin FILE),file)
+# Without FILE this builds the Kairos disk, which must not be stored under another image's name.
+	$(if $(filter-out $(KAIROS_IMAGE_NAME),$(NAME)),$(error NAME=$(NAME) needs FILE=path/to/image, without FILE make image builds $(KAIROS_IMAGE_NAME)))
 	bash $(KAIROS_DIR)/build.sh
 endif
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/upload-image.sh

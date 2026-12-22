@@ -1,4 +1,4 @@
-# Fake switch: Open vSwitch and ovs-cni running inside kind, adapted from baby-kmetal's chart.
+# Fake switch: Open vSwitch and ovs-cni running inside kind.
 # Variables: ${SWITCH_NAMESPACE} ${OVS_IMAGE} ${OVS_CNI_VERSION}
 apiVersion: v1
 kind: Namespace

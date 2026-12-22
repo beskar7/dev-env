@@ -1,5 +1,5 @@
-# Open vSwitch for the fake switch, same as baby-kmetal's docker/ovs/Dockerfile.
-# The openvswitch kernel module must be loaded on the host; install.sh loads it through the kind node.
+# Open vSwitch for the fake switch.
+# The openvswitch kernel module must be loaded on the host; scripts/network.sh loads it through the kind node.
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive

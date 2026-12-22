@@ -1,6 +1,11 @@
 # beskar7 dev-env
 
-A kind cluster with Cluster API, Beskar7 and VM-backed bare metal hosts on an Open vSwitch L2 network.
+A kind cluster with Cluster API, [Beskar7](https://github.com/beskar7/beskar7) and VM-backed bare metal hosts on an
+Open vSwitch L2 network. Use it to develop and try Beskar7 without real servers.
+
+> [!WARNING]
+> For local development only. It runs privileged containers, uses fixed, publicly known passwords for the BMCs and the
+> Kairos console, and serves OS images over plain HTTP. Do not run it on a shared or internet-facing machine.
 
 ```sh
 make dev              # bring everything up, released Beskar7 and inspector
@@ -12,8 +17,22 @@ make kubeadm          # create a kubeadm cluster, see docs/kubeadm.md
 make down
 ```
 
-Checkouts default to `$GOPATH/src/github.com/beskar7/{beskar7,beskar7-inspector}`. `make dev BESKAR7_DEV=true
-INSPECTOR_DEV=true` uses them from the start.
+## Requirements
+
+- Linux with Docker. `/dev/kvm` is optional, without it the VMs run in slow software emulation.
+- The `openvswitch` kernel module. `make dev` loads it, if that fails run `sudo modprobe openvswitch`.
+- Go, `make`, `kubectl`, `curl` and `envsubst` (package `gettext`). kind, Helm, clusterctl and yq are downloaded to
+  `bin/`.
+- 4Gi of free memory per running host, so 12Gi for a three-host cluster, on top of the kind cluster itself.
+- For `make image` without `FILE`: an amd64 machine, `sudo`, `sgdisk`, and an
+  [AuroraBoot](https://github.com/kairos-io/AuroraBoot) checkout, v0.29.0 or later, in
+  `$GOPATH/src/github.com/kairos/auroraboot` or wherever `AURORABOOT_SRC` points.
+
+## Checkouts
+
+`make dev` needs no checkouts, only `make beskar7` and `make inspector` do. They default to
+`$GOPATH/src/github.com/beskar7/{beskar7,beskar7-inspector}`, set `BESKAR7_DIR` and `INSPECTOR_DIR` for other paths.
+`make dev BESKAR7_DEV=true INSPECTOR_DEV=true` uses them from the start.
 
 ## Workflow
 
@@ -62,3 +81,13 @@ of an example, delete its `PhysicalHost`s first, while their BMCs still answer:
 kubectl -n machine delete physicalhosts --all
 kubectl delete -f examples/machine/hosts.yaml
 ```
+
+## Contributing
+
+Open issues in [beskar7/beskar7](https://github.com/beskar7/beskar7/issues) and pull requests here. Run `make test`
+first. See Beskar7's [contributing guide](https://github.com/beskar7/beskar7/blob/main/CONTRIBUTING.md) and
+[security policy](https://github.com/beskar7/beskar7/blob/main/SECURITY.md).
+
+## License
+
+[Apache License 2.0](LICENSE)

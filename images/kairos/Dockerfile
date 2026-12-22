@@ -30,13 +30,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Downloading kairos kubeadm provider
-RUN mkdir -p /system/providers && curl -L https://github.com/kairos-io/provider-kubeadm/releases/download/v4.7.4/agent-provider-kubeadm-v4.7.4-linux-amd64.tar.gz | tar -xz -C /system/providers/ \
-  && curl -L https://github.com/kairos-io/provider-kubeadm/archive/refs/tags/v4.7.4.tar.gz | tar -xz -C /tmp \
-  && mkdir -p /opt/kubeadm/scripts && cp /tmp/provider-kubeadm-4.7.4/scripts/* /opt/kubeadm/scripts \
-  && curl -sL -o /opt/kubeadm/scripts/kube-reconfigure.sh https://raw.githubusercontent.com/clastix/provider-kubeadm/refs/heads/main/scripts/kube-reconfigure.sh \
-  && curl -sL -o /opt/kubeadm/scripts/import.sh https://raw.githubusercontent.com/clastix/provider-kubeadm/refs/heads/main/scripts/import.sh \
-  && curl -sL -o /opt/kubeadm/scripts/kube-pre-init.sh https://raw.githubusercontent.com/clastix/provider-kubeadm/refs/heads/main/scripts/kube-pre-init.sh \
-  && curl -sL -o /opt/kubeadm/scripts/kube-join.sh https://raw.githubusercontent.com/clastix/provider-kubeadm/refs/heads/main/scripts/kube-join.sh
+RUN mkdir -p /system/providers && curl -fsSL https://github.com/kairos-io/provider-kubeadm/releases/download/v4.7.4/agent-provider-kubeadm-v4.7.4-linux-amd64.tar.gz | tar -xz -C /system/providers/ \
+  && curl -fsSL https://github.com/kairos-io/provider-kubeadm/archive/refs/tags/v4.7.4.tar.gz | tar -xz -C /tmp \
+  && mkdir -p /opt/kubeadm/scripts && cp /tmp/provider-kubeadm-4.7.4/scripts/* /opt/kubeadm/scripts
 
 # Pre-pull the images kubeadm needs at join time
 ARG IMAGE_PATH=/opt/content/images

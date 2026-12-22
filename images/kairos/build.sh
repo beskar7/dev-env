@@ -66,7 +66,7 @@ build_auroraboot() {
     log "auroraboot image $AURORABOOT_IMAGE present, reusing (REBUILD_AURORABOOT=1 to rebuild)"
     return
   fi
-  [[ -f "$AURORABOOT_SRC/Dockerfile" ]] || die "auroraboot source not found at $AURORABOOT_SRC"
+  [[ -f "$AURORABOOT_SRC/Dockerfile" ]] || die "auroraboot source not found at $AURORABOOT_SRC, clone https://github.com/kairos-io/AuroraBoot (v0.29.0 or later) there or set AURORABOOT_SRC"
   log "building $AURORABOOT_IMAGE from $AURORABOOT_SRC"
   docker build -t "$AURORABOOT_IMAGE" "$AURORABOOT_SRC"
 }
@@ -169,7 +169,7 @@ run_vm() {
     -drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
     -drive if=pflash,format=raw,file="$VM_VARS" \
     -drive if=virtio,format=qcow2,file="$VM_OVERLAY" \
-    -nic user,model=virtio-net-pci,hostfwd=tcp::"$VM_SSH_PORT"-:22 \
+    -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:"$VM_SSH_PORT"-:22 \
     -nographic
 }
 

@@ -189,7 +189,7 @@ metadata:
   namespace: kairos
 spec:
   clusterName: kairos
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       cluster.x-k8s.io/cluster-name: kairos
