@@ -100,9 +100,9 @@ run `make forge` again to reset them.
 
 ## Contributing
 
-Open issues in [beskar7/beskar7](https://github.com/beskar7/beskar7/issues) and pull requests here. Run `make test`
-first. See Beskar7's [contributing guide](https://github.com/beskar7/beskar7/blob/main/CONTRIBUTING.md) and
-[security policy](https://github.com/beskar7/beskar7/blob/main/SECURITY.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Open issues in [beskar7/beskar7](https://github.com/beskar7/beskar7/issues) and
+pull requests here. Report vulnerabilities as [SECURITY.md](SECURITY.md) describes, and follow the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 
