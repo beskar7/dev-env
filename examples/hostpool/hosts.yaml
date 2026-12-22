@@ -1,0 +1,133 @@
+# The host of the pool: a VM, its Redfish BMC and the PhysicalHost that enrolls it in Beskar7 and the pool.
+# Needs a Beskar7 newer than v0.16.0, which has no spec.inspection.policy: install your checkout with make beskar7.
+# Create it once, with kubectl create: the BMC owns the VM's runStrategy, so applying it again powers running hosts off.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hostpool
+---
+# The provisioning VLAN on the fake switch.
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: provisioning
+  namespace: hostpool
+  annotations:
+    # Schedules only on nodes where the bridge exists.
+    k8s.v1.cni.cncf.io/resourceName: ovs-cni.network.kubevirt.io/dev-switch
+spec:
+  config: |
+    {
+      "cniVersion": "0.4.0",
+      "type": "ovs",
+      "bridge": "dev-switch",
+      "vlan": 100
+    }
+---
+# hostpool-0
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  # Not named after the VM: KubeVirtBMC uses the VM name for its own volumes.
+  name: hostpool-0-rootdisk
+  namespace: hostpool
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: hostpool-0
+  namespace: hostpool
+spec:
+  # Off until the BMC powers it on.
+  runStrategy: Halted
+  template:
+    spec:
+      domain:
+        cpu:
+          cores: 2
+        memory:
+          guest: 4Gi
+        machine:
+          type: q35
+        firmware:
+          bootloader:
+            efi:
+              secureBoot: false
+        # A guest reboot recreates the VMI, so a one-shot PXE boot is not repeated.
+        rebootPolicy: Terminate
+        devices:
+          disks:
+          - name: rootdisk
+            bootOrder: 1
+            disk:
+              bus: virtio
+          interfaces:
+          # A Redfish Pxe override boots from it first.
+          - name: provisioning
+            bridge: {}
+            macAddress: "02:00:00:00:04:00"
+            bootOrder: 2
+      networks:
+      - name: provisioning
+        multus:
+          networkName: provisioning
+      volumes:
+      - name: rootdisk
+        persistentVolumeClaim:
+          claimName: hostpool-0-rootdisk
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hostpool-0-bmc
+  namespace: hostpool
+  # Beskar7 sends the credentials only to this BMC.
+  annotations:
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-addresses: hostpool-0-virtbmc.hostpool.svc.cluster.local
+    beskar7.infrastructure.cluster.x-k8s.io/bmc-insecure-transport: "true"
+type: Opaque
+stringData:
+  username: admin
+  password: password
+---
+apiVersion: bmc.kubevirt.io/v1beta1
+kind: VirtualMachineBMC
+metadata:
+  name: hostpool-0
+  namespace: hostpool
+spec:
+  virtualMachineRef:
+    name: hostpool-0
+  authSecretRef:
+    name: hostpool-0-bmc
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: PhysicalHost
+metadata:
+  name: hostpool-0
+  namespace: hostpool
+  labels:
+    # Joins the pool named shared, see pool.yaml.
+    pool.beskar7.infrastructure.cluster.x-k8s.io/shared: ""
+  annotations:
+    # The boot service looks the host up by this MAC.
+    dev.beskar7.io/boot-mac-address: "02:00:00:00:04:00"
+spec:
+  # Pool members are claimed only after a wipe, so the host is wiped once when it is registered.
+  cleaning:
+    mode: Metadata
+  # Inspected after every wipe, before any claim. The report is in status.inspectionReport.
+  inspection:
+    imageURL: http://172.22.0.1/inspector
+    policy: OnRegistration
+  redfishConnection:
+    address: http://hostpool-0-virtbmc.hostpool.svc.cluster.local
+    credentialsSecretRef: hostpool-0-bmc
+  inspector:
+    # Also on the serial console, so the inspector shows in the virt-launcher pod logs.
+    console: ["tty0", "ttyS0,115200n8"]

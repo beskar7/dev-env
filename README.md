@@ -69,6 +69,7 @@ The boot service serves the inspector and OS images (`make image`).
 | Example | Namespace | Hosts |
 |---|---|---|
 | [`examples/machine`](examples/machine) | `machine` | `machine-0`, created by `make machine` |
+| [`examples/hostpool`](examples/hostpool) | `hostpool` | `hostpool-0`, see [Host pools](#host-pools) |
 | [`examples/kubeadm`](examples/kubeadm) | `kubeadm` | one control plane, two workers |
 | [`examples/kairos`](examples/kairos) | `kairos` | one control plane, two workers |
 
@@ -82,6 +83,43 @@ of an example, delete its `PhysicalHost`s first, while their BMCs still answer:
 ```sh
 kubectl -n machine delete physicalhosts --all
 kubectl delete -f examples/machine/hosts.yaml
+```
+
+## Host pools
+
+A [`PhysicalHostPool`](https://github.com/beskar7/beskar7/blob/main/docs/physicalhostpool.md) lets machines claim hosts
+that live in another namespace. Beskar7 has pools off by default, this dev env turns them on.
+
+`examples/hostpool` needs a Beskar7 newer than v0.16.0 and the current boot service, so update both first:
+
+```sh
+make beskar7
+make boot                   # or make inspector, when you use your inspector checkout
+kubectl apply -f examples/hostpool/pool.yaml
+kubectl create -f examples/hostpool/hosts.yaml
+kubectl -n hostpool get physicalhosts -w
+```
+
+The host boots the inspector twice before it can be claimed: `Cleaning` wipes it, then `Onboarding` inspects it
+(`inspection.policy: OnRegistration`). Both run again after every release. Read the report with:
+
+```sh
+kubectl -n hostpool get physicalhost hostpool-0 -o jsonpath='{.status.inspectionReport}'
+```
+
+To claim the host from the namespace `hostpool-tenant`, with the digest `make image` prints:
+
+```sh
+TARGET_IMAGE_DIGEST=sha256:<hex> envsubst '${TARGET_IMAGE_DIGEST}' < examples/hostpool/machine.yaml | kubectl apply -f -
+```
+
+To remove the example, delete the machine first, the pool stays until no host is claimed through it:
+
+```sh
+kubectl -n hostpool-tenant delete machine hostpool-machine-0
+kubectl delete -f examples/hostpool/pool.yaml
+kubectl -n hostpool delete physicalhosts --all
+kubectl delete -f examples/hostpool/hosts.yaml
 ```
 
 ## Forge

@@ -46,6 +46,8 @@ install_chart() {
     --set "cleaning.imageURL=${INSPECTOR_URL}"
     # Generic image layouts need Beskar7 to set the Node's providerID, Kairos runs are unaffected.
     --set "nodeProviderID.enabled=true"
+    # Lets machines claim hosts of other namespaces through a PhysicalHostPool, see examples/hostpool.
+    --set "hostPools.enabled=true"
     # The chart still renders its unused self-signed ClusterIssuer under this name.
     --set "certManager.issuer.name=${CALLBACK_CA_NAME}"
     --set "certManager.issuer.kind=Issuer"

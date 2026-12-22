@@ -47,6 +47,11 @@ func TestMatchHost(t *testing.T) {
 			want:  "fake-1",
 		},
 		{
+			name:  "unclaimed host in an onboarding run",
+			hosts: []infrav1.PhysicalHost{testHost("fake-1", infrav1.StateOnboarding, testMAC)},
+			want:  "fake-1",
+		},
+		{
 			name:    "available host is never booted",
 			hosts:   []infrav1.PhysicalHost{testHost("fake-1", infrav1.StateAvailable, testMAC)},
 			wantErr: server.ErrHostNotFound,

@@ -1,0 +1,69 @@
+# The tenant side, optional: a machine like the one of examples/machine, in a namespace with no hosts and no BMC
+# Secrets. It claims a host of the namespace hostpool through the pool.
+# Variables: ${TARGET_IMAGE_DIGEST}, printed by make image
+apiVersion: v1
+kind: Secret
+metadata:
+  name: boot-test-userdata
+  namespace: hostpool-tenant
+type: cluster.x-k8s.io/secret
+stringData:
+  format: cloud-config
+  # A console login (kairos / kairos) to check the host booted from disk.
+  value: |
+    #cloud-config
+    users:
+    - name: kairos
+      passwd: kairos
+      groups: [admin]
+---
+# CAPI needs an infrastructureRef. Nothing serves this endpoint in a boot test.
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: Beskar7Cluster
+metadata:
+  name: boot-test
+  namespace: hostpool-tenant
+spec:
+  controlPlaneEndpoint:
+    host: 172.22.0.13
+    port: 6443
+  # The second opt-in, besides the manager flag, a Generic image layout needs.
+  setNodeProviderID: true
+---
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Cluster
+metadata:
+  name: boot-test
+  namespace: hostpool-tenant
+spec:
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: Beskar7Cluster
+    name: boot-test
+---
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: Beskar7Machine
+metadata:
+  name: hostpool-machine-0
+  namespace: hostpool-tenant
+spec:
+  # Immutable. No fallback to hosts of this namespace.
+  poolRef: shared
+  inspectionImageURL: http://172.22.0.1/inspector
+  targetImageURL: http://172.22.0.1/images/kairos.raw
+  targetImageDigest: ${TARGET_IMAGE_DIGEST}
+---
+# The owner Beskar7 waits for. bootstrap.dataSecretName skips any bootstrap provider.
+apiVersion: cluster.x-k8s.io/v1beta2
+kind: Machine
+metadata:
+  name: hostpool-machine-0
+  namespace: hostpool-tenant
+spec:
+  clusterName: boot-test
+  bootstrap:
+    dataSecretName: boot-test-userdata
+  infrastructureRef:
+    apiGroup: infrastructure.cluster.x-k8s.io
+    kind: Beskar7Machine
+    name: hostpool-machine-0

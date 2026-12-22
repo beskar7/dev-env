@@ -1,0 +1,19 @@
+# Machines in hostpool-tenant may claim the hosts of the namespace hostpool that carry the
+# label pool.beskar7.infrastructure.cluster.x-k8s.io/shared.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hostpool-tenant
+---
+# Cluster-scoped. Needs the manager flag --enable-host-pools, which scripts/beskar7.sh sets.
+apiVersion: infrastructure.cluster.x-k8s.io/v1beta2
+kind: PhysicalHostPool
+metadata:
+  name: shared
+spec:
+  # The label does nothing on hosts in other namespaces.
+  hostNamespaces: [hostpool]
+  # Who may claim. The API server sets this label, so it cannot be faked.
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: hostpool-tenant

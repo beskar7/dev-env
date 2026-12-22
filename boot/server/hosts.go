@@ -28,6 +28,7 @@ var bootableStates = map[string]bool{
 	infrav1.StateInspecting: true,
 	infrav1.StateDeploying:  true,
 	infrav1.StateCleaning:   true,
+	infrav1.StateOnboarding: true,
 }
 
 var (
