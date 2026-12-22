@@ -52,6 +52,24 @@ INSPECTOR_DIR="${INSPECTOR_DIR:-${BESKAR7_SRC_DIR}/beskar7-inspector}"
 INSPECTOR_RELEASE_IMAGE="${INSPECTOR_RELEASE_IMAGE:-ghcr.io/beskar7/beskar7-inspector:v0.8.0@sha256:9d9a25e7a2aa78a541ff6a95b3eb551da62df4bd3f6cb14d86e58f1f28ac4c5a}"
 INSPECTOR_DEV_IMAGE="${INSPECTOR_DEV_IMAGE:-beskar7-dev/beskar7-inspector:dev}"
 
+# Forge, the web console. FORGE_DEV=true builds ${FORGE_DIR} and installs its local chart instead of the release.
+FORGE_DEV="${FORGE_DEV:-false}"
+FORGE_DIR="${FORGE_DIR:-${BESKAR7_SRC_DIR}/forge}"
+FORGE_CHART="${FORGE_CHART:-oci://ghcr.io/beskar7/charts/forge}"
+FORGE_CHART_VERSION="${FORGE_CHART_VERSION:-0.1.0}"
+FORGE_IMAGE_REGISTRY="${FORGE_IMAGE_REGISTRY:-ghcr.io/beskar7}"
+FORGE_DEV_IMAGE_TAG="${FORGE_DEV_IMAGE_TAG:-dev}"
+FORGE_RELEASE="forge"
+FORGE_NAMESPACE="${FORGE_NAMESPACE:-forge}"
+FORGE_ACCOUNTS_SECRET="${FORGE_ACCOUNTS_SECRET:-forge-local-accounts}"
+FORGE_ADMIN_USER="${FORGE_ADMIN_USER:-admin}"
+FORGE_ADMIN_GROUP="${FORGE_ADMIN_GROUP:-forge-admins}"
+# At least 12 characters, Forge refuses shorter ones.
+FORGE_ADMIN_PASSWORD="${FORGE_ADMIN_PASSWORD:-forge-dev-password}"
+FORGE_PROXY_IMAGE="${FORGE_PROXY_IMAGE:-caddy:2.11.7}"
+# Local end of the port-forward and part of Forge's public URL.
+FORGE_LOCAL_PORT="${FORGE_LOCAL_PORT:-8443}"
+
 # Fake bare metal versions.
 KUBEVIRT_VERSION="${KUBEVIRT_VERSION:-v1.9.0}"
 # Chart 0.8.0 ships KubeVirtBMC v0.11.0.

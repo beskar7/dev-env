@@ -1,0 +1,77 @@
+# What Forge needs around its chart: a cluster-admin binding for the dev admins and a TLS proxy, since Forge's session
+# cookies need HTTPS and the dev env has no ingress controller.
+# Variables: ${FORGE_NAMESPACE} ${FORGE_ADMIN_GROUP} ${FORGE_LOCAL_PORT} ${FORGE_PROXY_IMAGE}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ${FORGE_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+---
+# Forge impersonates the signed-in user and prefixes its groups with "forge:".
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: dev-env-forge-admins
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: forge:${FORGE_ADMIN_GROUP}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tls-proxy
+  namespace: ${FORGE_NAMESPACE}
+  labels:
+    app: tls-proxy
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tls-proxy
+  template:
+    metadata:
+      labels:
+        app: tls-proxy
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: caddy
+        image: ${FORGE_PROXY_IMAGE}
+        imagePullPolicy: IfNotPresent
+        command: [caddy, reverse-proxy]
+        # Forge checks the Host header, so the port must be the one the browser uses.
+        args:
+        - --from=https://localhost:${FORGE_LOCAL_PORT}
+        - --to=forge.${FORGE_NAMESPACE}.svc:80
+        - --internal-certs
+        - --disable-redirects
+        ports:
+        - name: https
+          containerPort: ${FORGE_LOCAL_PORT}
+        readinessProbe:
+          tcpSocket:
+            port: https
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tls-proxy
+  namespace: ${FORGE_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+spec:
+  selector:
+    app: tls-proxy
+  ports:
+  - name: https
+    port: ${FORGE_LOCAL_PORT}
+    targetPort: https

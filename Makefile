@@ -25,11 +25,13 @@ DEV_CONTEXT ?= kind-$(DEV_CLUSTER_NAME)
 # true builds and installs the sibling checkouts instead of the releases.
 BESKAR7_DEV ?= false
 INSPECTOR_DEV ?= false
+FORGE_DEV ?= false
 # The checkouts live in GOPATH, its first entry when it lists several.
 GOPATH_DIR ?= $(firstword $(subst :, ,$(shell $(GO) env GOPATH)))
 BESKAR7_SRC_DIR ?= $(GOPATH_DIR)/src/github.com/beskar7
 BESKAR7_DIR ?= $(BESKAR7_SRC_DIR)/beskar7
 INSPECTOR_DIR ?= $(BESKAR7_SRC_DIR)/beskar7-inspector
+FORGE_DIR ?= $(BESKAR7_SRC_DIR)/forge
 
 SCRIPTS_DIR ?= scripts
 KAIROS_DIR ?= images/kairos
@@ -42,6 +44,7 @@ LAYOUT ?= Kairos
 SCRIPT_ENV = KIND=$(KIND) HELM=$(HELM) CLUSTERCTL=$(CLUSTERCTL) YQ=$(YQ) KUBECTL=$(KUBECTL) DOCKER=$(DOCKER) \
 	DEV_CLUSTER_NAME=$(DEV_CLUSTER_NAME) DEV_CONTEXT=$(DEV_CONTEXT) \
 	BESKAR7_DEV=$(BESKAR7_DEV) BESKAR7_DIR=$(BESKAR7_DIR) INSPECTOR_DEV=$(INSPECTOR_DEV) INSPECTOR_DIR=$(INSPECTOR_DIR) \
+	FORGE_DEV=$(FORGE_DEV) FORGE_DIR=$(FORGE_DIR) \
 	IMAGE_FILE=$(FILE) IMAGE_NAME=$(NAME) IMAGE_LAYOUT=$(LAYOUT)
 
 .DEFAULT_GOAL := help
@@ -82,6 +85,10 @@ machine-delete: ## Delete the machine, releasing its host
 .PHONY: kubeadm
 kubeadm: $(YQ) ## Create the cluster of examples/kubeadm, its image uploaded with make image
 	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/cluster.sh kubeadm
+
+.PHONY: forge
+forge: $(KIND) $(HELM) ## Install Forge, the web console (FORGE_DEV=true builds your checkout)
+	$(SCRIPT_ENV) bash $(SCRIPTS_DIR)/forge.sh
 
 .PHONY: down
 down: $(KIND) ## Delete the kind cluster

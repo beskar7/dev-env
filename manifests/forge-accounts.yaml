@@ -1,0 +1,15 @@
+# Forge's local accounts, created once: afterwards the Users page of Forge owns them.
+# Variables: ${FORGE_NAMESPACE} ${FORGE_ACCOUNTS_SECRET} ${FORGE_ADMIN_USER} ${FORGE_ADMIN_GROUP} ${FORGE_PASSWORD_HASH}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ${FORGE_ACCOUNTS_SECRET}
+  namespace: ${FORGE_NAMESPACE}
+  labels:
+    app.kubernetes.io/part-of: beskar7-dev-env
+stringData:
+  accounts.yaml: |
+    accounts:
+      - username: ${FORGE_ADMIN_USER}
+        passwordHash: "${FORGE_PASSWORD_HASH}"
+        groups: [${FORGE_ADMIN_GROUP}]

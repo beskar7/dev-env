@@ -4,8 +4,8 @@ A kind cluster with Cluster API, [Beskar7](https://github.com/beskar7/beskar7) a
 Open vSwitch L2 network. Use it to develop and try Beskar7 without real servers.
 
 > [!WARNING]
-> For local development only. It runs privileged containers, uses fixed, publicly known passwords for the BMCs and the
-> Kairos console, and serves OS images over plain HTTP. Do not run it on a shared or internet-facing machine.
+> For local development only. It runs privileged containers, uses fixed, publicly known passwords for the BMCs, the
+> Kairos console and Forge, and serves OS images over plain HTTP. Do not run it on a shared or internet-facing machine.
 
 ```sh
 make dev              # bring everything up, released Beskar7 and inspector
@@ -14,6 +14,7 @@ make inspector        # rebuild your inspector checkout and serve it
 make image            # build the Kairos disk and upload it to the boot service
 make machine          # boot a host into it, make machine-delete releases it
 make kubeadm          # create a kubeadm cluster, see docs/kubeadm.md
+make forge            # install Forge, the web console
 make down
 ```
 
@@ -30,8 +31,9 @@ make down
 
 ## Checkouts
 
-`make dev` needs no checkouts, only `make beskar7` and `make inspector` do. They default to
-`$GOPATH/src/github.com/beskar7/{beskar7,beskar7-inspector}`, set `BESKAR7_DIR` and `INSPECTOR_DIR` for other paths.
+`make dev` needs no checkouts, only `make beskar7`, `make inspector` and `make forge FORGE_DEV=true` do. They default to
+`$GOPATH/src/github.com/beskar7/{beskar7,beskar7-inspector,forge}`, set `BESKAR7_DIR`, `INSPECTOR_DIR` and
+`FORGE_DIR` for other paths.
 `make dev BESKAR7_DEV=true INSPECTOR_DEV=true` uses them from the start.
 
 ## Workflow
@@ -81,6 +83,20 @@ of an example, delete its `PhysicalHost`s first, while their BMCs still answer:
 kubectl -n machine delete physicalhosts --all
 kubectl delete -f examples/machine/hosts.yaml
 ```
+
+## Forge
+
+[Forge](https://github.com/beskar7/forge) is the web console for Beskar7. It is optional and not part of `make dev`:
+
+```sh
+make forge                  # the release
+make forge FORGE_DEV=true   # your checkout, run it again after a change
+kubectl --context kind-beskar7-dev -n forge port-forward svc/tls-proxy 8443
+```
+
+Open <https://localhost:8443>, accept the self-signed certificate and sign in as `admin` / `forge-dev-password`. The
+account is cluster-admin. It is created once: later runs keep the accounts, delete the Secret `forge-local-accounts` and
+run `make forge` again to reset them.
 
 ## Contributing
 

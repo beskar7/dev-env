@@ -1,0 +1,22 @@
+# Values of the Forge chart.
+# Variables: ${FORGE_LOCAL_PORT} ${FORGE_ACCOUNTS_SECRET} ${DEV_CLUSTER_NAME} ${BESKAR7_NAMESPACE}
+publicUrl: https://localhost:${FORGE_LOCAL_PORT}
+gateway:
+  auth:
+    mode: local
+  localAccounts:
+    existingSecret: ${FORGE_ACCOUNTS_SECRET}
+  cluster:
+    name: ${DEV_CLUSTER_NAME}
+    displayName: Beskar7 dev env
+  beskar7Namespace: ${BESKAR7_NAMESPACE}
+  componentNamespaces:
+  - capi-system
+  - capi-kubeadm-bootstrap-system
+  - capi-kubeadm-control-plane-system
+  - capi-kairos-bootstrap-system
+  - capi-kairos-control-plane-system
+frontend:
+  replicas: 1
+rbacProfiles:
+  create: true
