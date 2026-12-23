@@ -1,5 +1,5 @@
 # The host of the pool: a VM, its Redfish BMC and the PhysicalHost that enrolls it in Beskar7 and the pool.
-# Needs a Beskar7 newer than v0.16.0, which has no spec.inspection.policy: install your checkout with make beskar7.
+# Needs a Beskar7 newer than v0.16.1, which has no spec.inspection.policy: install your checkout with make beskar7.
 # Create it once, with kubectl create: the BMC owns the VM's runStrategy, so applying it again powers running hosts off.
 apiVersion: v1
 kind: Namespace

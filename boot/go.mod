@@ -4,7 +4,7 @@ module github.com/beskar7/dev-env/boot
 go 1.27.0
 
 require (
-	github.com/beskar7/beskar7 v0.16.0
+	github.com/beskar7/beskar7 v0.16.1
 	k8s.io/api v0.35.12
 	k8s.io/apimachinery v0.35.12
 	k8s.io/client-go v0.35.12

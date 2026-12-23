@@ -90,7 +90,7 @@ kubectl delete -f examples/machine/hosts.yaml
 A [`PhysicalHostPool`](https://github.com/beskar7/beskar7/blob/main/docs/physicalhostpool.md) lets machines claim hosts
 that live in another namespace. Beskar7 has pools off by default, this dev env turns them on.
 
-`examples/hostpool` needs a Beskar7 newer than v0.16.0 and the current boot service, so update both first:
+`examples/hostpool` needs a Beskar7 newer than v0.16.1 and the current boot service, so update both first:
 
 ```sh
 make beskar7
